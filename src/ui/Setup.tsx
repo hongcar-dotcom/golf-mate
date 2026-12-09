@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, VBadge } from './common';
 import { uid, type SavedRound } from './store';
-import { newDraft } from './rounds';
+import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, defaultHoles, DEFAULT_PARS_72 } from '../engine/composer';
@@ -83,6 +83,49 @@ export default function Setup() {
 }
 
 type StepProps = { r: SavedRound; upd: (p: Partial<SavedRound>) => void; rebuild: (ids: string[], players?: Player[], holes?: SavedRound['data']['holes'], extra?: Partial<SavedRound>) => void };
+function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: {
+  p: Player; i: number; canDelete: boolean; consentGender: boolean;
+  edit: (x: Partial<Player>) => void; onDelete: () => void; onSave: () => void;
+}) {
+  const [hcp, setHcp] = useState<string | null>(null); // 입력 중인 핸디캡 문자열
+  const [more, setMore] = useState(false);
+  const commitHcp = () => { if (hcp !== null) { edit({ handicap: parseHandicap(hcp, p.handicap) }); setHcp(null); } };
+  const bump = (d: number) => edit({ handicap: Math.max(0, Math.min(54, p.handicap + d)) });
+  return (
+    <div className="ptile" style={{ ['--pc' as string]: playerColor(i) }}>
+      <div className="ptop"><span className="pno">{i + 1}</span>
+        <span className="row" style={{ gap: 2 }}>
+          <button className="icon" aria-label={`${p.name} 친구로 저장`} title="친구 저장" onClick={onSave}>☆</button>
+          {canDelete && <button className="icon" aria-label={`${p.name} 삭제`} title="삭제" onClick={onDelete}>✕</button>}
+        </span>
+      </div>
+      <input className="pname" type="text" aria-label={`참가자 ${i + 1} 이름`} placeholder={`골퍼${i + 1}`} enterKeyHint="next" autoComplete="off"
+        value={isDefaultName(p.name) ? '' : p.name}
+        onChange={(e) => edit({ name: e.target.value })}
+        onBlur={(e) => { const v = finalizeName(e.target.value, i); if (v !== p.name) edit({ name: v }); }} />
+      <div className="phcp">
+        <button className="hb" aria-label={`${p.name} 핸디캡 1 줄이기`} onClick={() => bump(-1)}>−</button>
+        <label className="hv"><span>핸디</span>
+          <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`${p.name} 핸디캡`} maxLength={2}
+            value={hcp ?? String(p.handicap)} placeholder={String(p.handicap)}
+            onFocus={() => setHcp('')} onChange={(e) => setHcp(e.target.value.replace(/[^0-9]/g, ''))}
+            onBlur={commitHcp} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+        </label>
+        <button className="hb" aria-label={`${p.name} 핸디캡 1 늘리기`} onClick={() => bump(1)}>+</button>
+      </div>
+      <button className="pmore" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '접기 ▲' : '상세 설정 ▼'}</button>
+      {more && <div className="pdetail">
+        <label className="f">최근 스코어(쉼표)<input type="text" inputMode="numeric" placeholder="92,88,95" value={(p.recentScores ?? []).join(',')}
+          onChange={(e) => { const rs = e.target.value.split(',').map((x) => parseInt(x.trim(), 10)).filter((x) => x > 50 && x < 160); edit({ recentScores: rs, ...(rs.length ? { handicap: estimateHandicap({ ...p, recentScores: rs }) } : {}) }); }} /></label>
+        <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
+        {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
+        <label className="f">공식 핸디 인덱스<input type="number" step="0.1" inputMode="decimal" value={p.officialIndex ?? ''} onChange={(e) => edit({ officialIndex: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+        <span className="small mute">{p.recentScores?.length ? `최근 ${p.recentScores.length}경기 평균 기반 추정(공식 WHS 아님)` : '핸디캡은 게임용 간편값'}</span>
+      </div>}
+    </div>
+  );
+}
+
 const PLAYER_DEPENDENT = new Set(['target', 'pro_am', 'gm_100_revolt', 'mvw', 'mixed']);
 
 function PlayersStep({ r, upd, rebuild }: StepProps) {
@@ -106,32 +149,16 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
       {state.friends.length > 0 && <div className="events" style={{ marginBottom: 10 }}>
         {state.friends.filter((f) => !ps.some((p) => p.id === f.id)).slice(0, 12).map((f) => <button key={f.id} className="chip" onClick={() => {
           if (ps.length < 4) setPlayers([...ps, { ...f }]);
-          else { const i = ps.findIndex((p) => p.name.startsWith('골퍼')); if (i >= 0) edit(i, { ...f }); }
+          else { const i = ps.findIndex((p) => isDefaultName(p.name)); if (i >= 0) edit(i, { ...f }); }
         }}>+ {f.name}</button>)}
       </div>}
-      <div className="list">
-        {ps.map((p, i) => (
-          <div key={p.id} className="card" style={{ padding: 12 }}>
-            <div className="grid2">
-              <label className="f">이름·닉네임<input type="text" value={p.name} onChange={(e) => edit(i, { name: e.target.value })} /></label>
-              <label className="f">게임 핸디캡(타)<input type="number" inputMode="numeric" value={p.handicap} onChange={(e) => edit(i, { handicap: Number(e.target.value) || 0 })} /></label>
-              <label className="f">최근 경기 스코어(쉼표)<input type="text" inputMode="numeric" placeholder="예: 92,88,95" value={(p.recentScores ?? []).join(',')}
-                onChange={(e) => { const rs = e.target.value.split(',').map((x) => parseInt(x.trim(), 10)).filter((x) => x > 50 && x < 160); edit(i, { recentScores: rs, ...(rs.length ? { handicap: estimateHandicap({ ...p, recentScores: rs }) } : {}) }); }} /></label>
-              <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit(i, { style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
-              {r.consentGender && <label className="f">성별(팀 편성용)<select value={p.gender ?? ''} onChange={(e) => edit(i, { gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
-              <label className="f">공식 핸디캡 인덱스(선택)<input type="number" step="0.1" value={p.officialIndex ?? ''} onChange={(e) => edit(i, { officialIndex: e.target.value === '' ? null : Number(e.target.value) })} /></label>
-            </div>
-            <div className="row between" style={{ marginTop: 6 }}>
-              <span className="small mute">{p.recentScores?.length ? `최근 ${p.recentScores.length}경기 평균 기반 간편 추정(공식 WHS 아님)` : '핸디캡은 게임용 간편값'}</span>
-              <span className="row">
-                <button className="btn sm ghost" onClick={() => { dispatch({ t: 'upsertFriend', p: { ...p } }); }}>친구 저장</button>
-                {ps.length > 2 && <button className="btn sm ghost" onClick={() => setPlayers(ps.filter((_, j) => j !== i))}>삭제</button>}
-              </span>
-            </div>
-          </div>
-        ))}
+      <div className="pgrid">
+        {ps.map((p, i) => <PlayerTile key={p.id} p={p} i={i} canDelete={ps.length > 2} consentGender={r.consentGender}
+          edit={(x) => edit(i, x)} onDelete={() => setPlayers(ps.filter((_, j) => j !== i))} onSave={() => dispatch({ t: 'upsertFriend', p: { ...p } })} />)}
+        {ps.length < 4 && <button className="ptile add" style={{ ['--pc' as string]: playerColor(ps.length) }}
+          onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}><span className="plus">+</span>참가자 추가</button>}
       </div>
-      {ps.length < 4 && <button className="btn" style={{ marginTop: 10, width: '100%' }} onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}>+ 참가자 추가</button>}
+      <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디캡 칸을 누르면 기본값이 지워져 바로 입력됩니다. 핸디캡은 − / + 로도 조절할 수 있어요.</p>
       <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={r.consentGender} onChange={(e) => upd({ consentGender: e.target.checked })} />
         <span className="small">팀 편성(혼성·남녀 대결)에 성별을 사용하는 데 참가자 전원이 동의했습니다. 체크하지 않으면 성별을 입력·사용하지 않습니다.</span></label>
     </div>

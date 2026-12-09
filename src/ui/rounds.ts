@@ -6,6 +6,19 @@ import { newSeed } from '../engine/rng';
 import { RULE_PRESETS } from '../lib/rules';
 import type { Player } from '../engine/types';
 
+/** 참가자 4명 고유 색(1~4사분면) */
+export const PLAYER_COLORS = ['#2f6fd6', '#d9484f', '#e08a1e', '#8a5cd1'];
+export const playerColor = (i: number) => PLAYER_COLORS[((i % 4) + 4) % 4];
+/** 자동으로 붙은 기본 이름(골퍼1 등)인지 — 누르면 비워 바로 입력할 수 있게 */
+export const isDefaultName = (name: string) => /^골퍼\s?\d+$/.test(name.trim());
+/** 이름 입력을 비운 채 나가면 기본 이름으로 되돌림 */
+export const finalizeName = (name: string, i: number) => name.trim() || `골퍼${i + 1}`;
+/** 핸디캡 입력값 정리(0~54 정수, 비우면 기본 18) */
+export const parseHandicap = (raw: string, fallback = 18) => {
+  const n = parseInt(raw.replace(/[^0-9]/g, ''), 10);
+  return Number.isFinite(n) ? Math.max(0, Math.min(54, n)) : fallback;
+};
+
 export function blankPlayers(n = 4): Player[] {
   return Array.from({ length: n }, (_, i) => ({ id: uid('p'), name: `골퍼${i + 1}`, handicap: 18 }));
 }

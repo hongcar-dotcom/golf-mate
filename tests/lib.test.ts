@@ -67,3 +67,24 @@ describe('시상식', () => {
     expect(a.find((x) => x.id === 'chair')!.why).toContain('비용 부담과 무관');
   });
 });
+
+import { isDefaultName, finalizeName, parseHandicap, playerColor } from '../src/ui/rounds';
+describe('참가자 입력 편의', () => {
+  it('기본 이름(골퍼1)은 비워 보여주고, 비운 채 나가면 되돌린다', () => {
+    expect(isDefaultName('골퍼1')).toBe(true);
+    expect(isDefaultName('골퍼 3')).toBe(true);
+    expect(isDefaultName('홍윤선')).toBe(false);
+    expect(isDefaultName('골퍼왕')).toBe(false);
+    expect(finalizeName('  ', 1)).toBe('골퍼2');
+    expect(finalizeName('홍 센터장', 0)).toBe('홍 센터장');
+  });
+  it('핸디캡 입력: 비우면 이전값, 0~54로 제한', () => {
+    expect(parseHandicap('', 18)).toBe(18);
+    expect(parseHandicap('12')).toBe(12);
+    expect(parseHandicap('99')).toBe(54);
+    expect(parseHandicap('7타', 20)).toBe(7);
+  });
+  it('4명 색이 모두 다르다', () => {
+    expect(new Set([0, 1, 2, 3].map(playerColor)).size).toBe(4);
+  });
+});

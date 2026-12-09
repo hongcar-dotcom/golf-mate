@@ -1,3 +1,4 @@
+import { playerColor } from './rounds';
 import { useMemo, useState } from 'react';
 import { useApp, G, signed, playerName, ranking } from './common';
 import type { SavedRound } from './store';
@@ -132,7 +133,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
             const delta = res.reports.find((x) => x.hole === h)?.deltas[p.id];
             return (
               <div key={p.id} className={`prow ${team}`}>
-                <div className="who"><b>{p.name}</b><span className="num gold">{G(res.balances[p.id])}{delta != null && delta !== 0 ? <span className={delta > 0 ? 'good' : 'bad'}> ({signed(delta)})</span> : null}</span></div>
+                <div className="who"><b><span className="pdot" style={{ background: playerColor(r.data.players.findIndex((x) => x.id === p.id)) }} />{p.name}</b><span className="num gold">{G(res.balances[p.id])}{delta != null && delta !== 0 ? <span className={delta > 0 ? 'good' : 'bad'}> ({signed(delta)})</span> : null}</span></div>
                 <div className="scoreline">
                   <button className="step-btn" aria-label={`${p.name} 타수 빼기`} onClick={() => setScore(p.id, { ...s, strokes: Math.max(1, s.strokes! - 1) })}>−</button>
                   <div className={`bigscore num ${isDefault ? 'default' : ''}`} aria-live="polite"><b>{s.strokes}</b><span className={cls}>{isDefault ? `${scoreName(s.strokes!, hole.par)} (기본값)` : scoreName(s.strokes!, hole.par)}</span></div>
