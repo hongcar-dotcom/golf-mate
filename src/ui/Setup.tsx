@@ -13,6 +13,11 @@ import { getLocation, mapLinks } from '../lib/nineteen';
 import type { Player } from '../engine/types';
 import { RuleCard } from './RuleCard';
 import type { KrCourse } from '../data/krCourses';
+import { fetchShared, pushShared, deviceId, hasUserData, type SharedCourse } from '../lib/sharedCourses';
+import { shareEnabled } from '../lib/shareConfig';
+
+const shareOn = () => { try { return localStorage.getItem('golfmate.shareOn') !== '0'; } catch { return true; } };
+const sharedToNines = (sc: SharedCourse) => sc.nines.map((n) => ({ name: n.name, holes: n.holes.map((h, i) => ({ number: i + 1, par: h.par, si: null, white: h.white, obL: h.obL, obR: h.obR })) }));
 
 const STEPS = ['참가자', '골프장', '게임', '오늘의 룰', '시작'];
 const STYLES = ['진검승부형', '승부욕 강한형', '전략형', '명랑골프형', '접대골프형', '실력향상형', '초보골퍼', '친목형'];
@@ -94,6 +99,11 @@ export default function Setup() {
                   dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region || r.courseInfo || '', holes: r.data.holes.map((h) => ({ ...h })),
                     source: ex?.source ?? '사용자 입력', addedAt: ex?.addedAt ?? now, lat: ex?.lat ?? r.courseLoc?.lat ?? null, lng: ex?.lng ?? r.courseLoc?.lng ?? null,
                     nines: mergeNines(ex ? ninesOf(ex) : [], r.data.holes, f, b) } });
+                }
+                if (r.courseName.trim() && shareEnabled() && shareOn()) {
+                  const f = r.front ?? 'OUT', b = r.back ?? 'IN';
+                  const mine = mergeNines([], r.data.holes, f, b).map((n) => ({ name: n.name, holes: n.holes.map((h) => ({ par: h.par, white: h.white ?? null, obL: !!h.obL, obR: !!h.obR })) })).filter(hasUserData);
+                  if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now });
                 }
                 const mul = r.rules.mulligan;
                 const slots = mul && mul.specialPrice > 0 ? [...r.config.slots, specialMulliganSlot(mul.specialPrice)] : r.config.slots;
@@ -230,10 +240,29 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
   const pickKr = (c: KrCourse) => { upd({ courseName: c[0], courseId: undefined, courseInfo: `${c[1]} ${c[2]} · ${c[4]}홀 · ${c[5]}` }); setQ(c[0]); setFocus(false); };
   const krHits = q.trim() ? kr.filter((c) => !state.courses.some((x) => x.name === c[0]) && (matchName(q, c[0]) || matchName(q, c[2])))
     .sort((a, b) => matchRank(q, a[0]) - matchRank(q, b[0]) || a[0].localeCompare(b[0], 'ko')).slice(0, 12) : [];
+  const [shared, setShared] = useState<{ st: 'off' | 'loading' | 'ok' | 'none' | 'error'; sc?: SharedCourse; name?: string }>({ st: shareEnabled() ? 'none' : 'off' });
+  const [share, setShare] = useState(shareOn());
+  useEffect(() => {
+    const name = r.courseName.trim();
+    if (!shareEnabled() || !name || /^[ㄱ-ㅎ\s]+$/.test(name) || (!kr.some((c) => c[0] === name) && !state.courses.some((c) => c.name === name))) return;
+    if (shared.name === name) return;
+    setShared({ st: 'loading', name });
+    const t = setTimeout(() => {
+      fetchShared(name).then((sc) => {
+        setShared({ st: sc ? 'ok' : 'none', sc: sc ?? undefined, name });
+        if (sc && !r.courseId && !r.data.holes.some((h) => h.white != null || h.obL || h.obR)) {
+          const ns = sharedToNines(sc); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
+          rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b });
+        }
+      }).catch(() => setShared({ st: 'error', name }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [r.courseName, kr.length]); // eslint-disable-line
   const krInfo = !r.courseId && r.courseInfo && kr.some((c) => c[0] === r.courseName) ? r.courseInfo : null;
   const course = state.courses.find((c) => c.id === r.courseId);
   const front = r.front ?? 'OUT', back = r.back ?? 'IN';
-  const nines = course ? mergeNines(ninesOf(course), holes, front, back) : [];
+  const sharedNines = shared.sc && shared.name === r.courseName.trim() ? sharedToNines(shared.sc) : null;
+  const nines = course ? mergeNines(ninesOf(course), holes, front, back) : sharedNines ? mergeNines(sharedNines, holes, front, back) : [];
   const pick = (c: Course) => {
     const ns = ninesOf(c); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
     rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { courseName: c.name, courseId: c.id, front: f, back: b });
@@ -255,7 +284,7 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
     .map((c) => ({ c, km: here && c.lat != null && c.lng != null ? distanceKm(here, { lat: c.lat, lng: c.lng }) : null }))
     .sort((x, y) => (x.km ?? 1e9) - (y.km ?? 1e9)).slice(0, 8);
   const setNine = (half: 'front' | 'back', name: string) => {
-    if (!course) return upd({ [half]: name } as Partial<SavedRound>);
+    if (!nines.length) return upd({ [half]: name } as Partial<SavedRound>);
     const f = half === 'front' ? name : front, b = half === 'back' ? name : back;
     rebuild(r.gameIds, r.data.players, composeHoles(nines, f, b), { front: f, back: b });
   };
@@ -285,15 +314,22 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
       </div>
       {gps && <p className="small mute" style={{ margin: '6px 2px 0' }}>{gps}</p>}
       {krInfo && <p className="small" style={{ margin: '6px 2px 0' }}>📋 {krInfo} <span className="mute">— 공공데이터(문체부, 2024-12-31). 코스 이름·홀별 파·거리·OB는 원자료에 없어 직접 입력해 주세요.</span></p>}
+      {shared.st !== 'off' && r.courseName.trim() && shared.name === r.courseName.trim() && <div className="sharebox">
+        {shared.st === 'loading' && <span>🤝 회원 공유 정보 찾는 중…</span>}
+        {shared.st === 'ok' && shared.sc && <><span>🤝 회원 <b>{shared.sc.contributors}명</b>이 공유한 코스 정보{course ? '가 있어요' : '를 불러왔어요'} <span className="mute">({new Date(shared.sc.updatedAt).toLocaleDateString('ko-KR')} 최신)</span></span>
+          {course && <button className="btn sm" onClick={() => { const ns = sharedToNines(shared.sc!); const f = ns[0].name, b = (ns[1] ?? ns[0]).name; rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b }); }}>공유 정보로 바꾸기</button>}</>}
+        {shared.st === 'none' && <span>🤝 아직 공유된 정보가 없어요. 이번에 거리·OB를 입력하시면 다음 분부터 자동으로 떠요.</span>}
+        {shared.st === 'error' && <span className="mute">🤝 공유 정보를 불러오지 못했어요(인터넷 연결 확인). 직접 입력은 그대로 가능해요.</span>}
+      </div>}
       {!r.courseName && <p className="small mute" style={{ margin: '6px 2px 0' }}>전국 골프장 {kr.length || 515}곳을 이름·초성·지역(시군구)으로 찾을 수 있어요. 예: ㄹㄷㄴ, 춘천</p>}
 
       <h3 style={{ marginTop: 14 }}>코스 선택</h3>
-      {course && nines.length > 2 ? <div className="grid2">
+      {nines.length > 2 ? <div className="grid2">
         {(['front', 'back'] as const).map((half) => <div key={half}><span className="small mute">{half === 'front' ? '전반' : '후반'}</span>
           <div className="events">{nines.map((n) => <button key={n.name} className={`chip ${(half === 'front' ? front : back) === n.name ? 'on' : ''}`} onClick={() => setNine(half, n.name)}>{n.name}</button>)}</div></div>)}
       </div> : <div className="grid2">
-        <label className="f">전반 코스 이름<input type="text" value={front} placeholder="예: 동, OUT" onChange={(e) => upd({ front: e.target.value || 'OUT' })} disabled={!!course} /></label>
-        <label className="f">후반 코스 이름<input type="text" value={back} placeholder="예: 서, IN" onChange={(e) => upd({ back: e.target.value || 'IN' })} disabled={!!course} /></label>
+        <label className="f">전반 코스 이름<input type="text" value={front} placeholder="예: 동, OUT" onChange={(e) => upd({ front: e.target.value || 'OUT' })} disabled={nines.length > 0} /></label>
+        <label className="f">후반 코스 이름<input type="text" value={back} placeholder="예: 서, IN" onChange={(e) => upd({ back: e.target.value || 'IN' })} disabled={nines.length > 0} /></label>
       </div>}
       {course && nines.length <= 2 && <p className="small mute">코스를 더 추가하려면(예: 27홀) 새 골프장 이름으로 저장하거나 코스 이름을 다르게 입력해 주세요.</p>}
 
@@ -321,6 +357,8 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
           })}
         </div>;
       })}
+      {shareEnabled() && <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={share} onChange={(e) => { setShare(e.target.checked); try { localStorage.setItem('golfmate.shareOn', e.target.checked ? '1' : '0'); } catch { /* 무시 */ } }} />
+        <span className="small">내가 입력한 코스 정보(코스 이름·파·화이트 거리·OB)를 회원들과 공유 — 이름·위치 등 개인정보는 올라가지 않아요</span></label>}
     </div>
   );
 }

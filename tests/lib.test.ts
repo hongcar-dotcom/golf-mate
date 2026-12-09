@@ -186,3 +186,36 @@ describe('전국 골프장 목록(공공데이터)', () => {
     expect(matchRank('ㄱㅍ', '라데나골프클럽')).toBe(1);
   });
 });
+
+import { courseKey, sanitize, consensus, hasUserData } from '../src/lib/sharedCourses';
+describe('회원 공유 골프장 정보', () => {
+  const nine = (name: string, white: number | null, obL = false, par = 4) => ({ name, holes: Array.from({ length: 9 }, () => ({ par, white, obL, obR: false })) });
+  it('저장 키는 공백·㈜·슬래시 제거', () => {
+    expect(courseKey('㈜호텔롯데 스카이힐 부여CC')).toBe('호텔롯데스카이힐부여cc');
+    expect(courseKey('a/b')).toBe('ab');
+  });
+  it('이상한 값은 버린다', () => {
+    expect(sanitize(null)).toBeNull();
+    expect(sanitize({ name: 'X', device: 'd', nines: [{ name: '동', holes: [{ par: 9 }] }] })).toBeNull();
+    const ok = sanitize({ name: 'X', device: 'd', at: 1, nines: [{ name: '동', holes: Array.from({ length: 9 }, () => ({ par: 4, white: 9999, obL: 'yes' })) }] })!;
+    expect(ok.nines[0].holes[0]).toEqual({ par: 4, white: null, obL: false, obR: false });
+  });
+  it('기기당 최신 1표, 파 최빈값·거리 중앙값·OB 과반', () => {
+    const c = consensus([
+      { name: 'X', device: 'a', at: 1, nines: [nine('동', 300, true, 5)] },
+      { name: 'X', device: 'a', at: 2, nines: [nine('동', 340, true)] },
+      { name: 'X', device: 'b', at: 3, nines: [nine('동', 360, true), nine('서', 200)] },
+      { name: 'X', device: 'c', at: 4, nines: [nine('동', 380, false)] },
+    ])!;
+    expect(c.contributors).toBe(3);
+    expect(c.nines.map((n) => n.name)).toEqual(['동', '서']);
+    expect(c.nines[0].holes[0]).toEqual({ par: 4, white: 360, obL: true, obR: false });
+    expect(c.updatedAt).toBe(4);
+    expect(consensus([])).toBeNull();
+  });
+  it('직접 입력한 정보가 있는 9홀만 올림', () => {
+    expect(hasUserData(nine('동', null))).toBe(false);
+    expect(hasUserData(nine('동', 350))).toBe(true);
+    expect(hasUserData(nine('동', null, true))).toBe(true);
+  });
+});
