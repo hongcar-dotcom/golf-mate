@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useApp, VBadge } from './common';
+import { useApp, VBadge, Modal } from './common';
 import { uid, type SavedRound, type Course } from './store';
 import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
@@ -14,8 +14,10 @@ import type { Player } from '../engine/types';
 import { RuleCard } from './RuleCard';
 import type { KrCourse } from '../data/krCourses';
 import { fetchShared, pushShared, deviceId, hasUserData, type SharedCourse } from '../lib/sharedCourses';
-import { shareEnabled } from '../lib/shareConfig';
+import { shareEnabled, aiEnabled } from '../lib/shareConfig';
+import type { CardResult } from '../lib/scorecard';
 
+const shareName = () => { try { return localStorage.getItem('golfmate.shareName') ?? ''; } catch { return ''; } };
 const shareOn = () => { try { return localStorage.getItem('golfmate.shareOn') !== '0'; } catch { return true; } };
 const sharedToNines = (sc: SharedCourse) => sc.nines.map((n) => ({ name: n.name, holes: n.holes.map((h, i) => ({ number: i + 1, par: h.par, si: null, white: h.white, obL: h.obL, obR: h.obR })) }));
 
@@ -103,7 +105,7 @@ export default function Setup() {
                 if (r.courseName.trim() && shareEnabled() && shareOn()) {
                   const f = r.front ?? 'OUT', b = r.back ?? 'IN';
                   const mine = mergeNines([], r.data.holes, f, b).map((n) => ({ name: n.name, holes: n.holes.map((h) => ({ par: h.par, white: h.white ?? null, obL: !!h.obL, obR: !!h.obR })) })).filter(hasUserData);
-                  if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now });
+                  if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now, by: shareName() || null });
                 }
                 const mul = r.rules.mulligan;
                 const slots = mul && mul.specialPrice > 0 ? [...r.config.slots, specialMulliganSlot(mul.specialPrice)] : r.config.slots;
@@ -242,6 +244,27 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
     .sort((a, b) => matchRank(q, a[0]) - matchRank(q, b[0]) || a[0].localeCompare(b[0], 'ko')).slice(0, 12) : [];
   const [shared, setShared] = useState<{ st: 'off' | 'loading' | 'ok' | 'none' | 'error'; sc?: SharedCourse; name?: string }>({ st: shareEnabled() ? 'none' : 'off' });
   const [share, setShare] = useState(shareOn());
+  const [scan, setScan] = useState<{ st: 'idle' | 'reading' | 'done' | 'error'; res?: CardResult; err?: string; f?: string; b?: string }>({ st: 'idle' });
+  const onScan = async (file: File | undefined) => {
+    if (!file) return;
+    setScan({ st: 'reading' });
+    try {
+      const { readScorecard } = await import('../lib/scorecard');
+      const res = await readScorecard(file);
+      const pickName = (want: string, i: number) => res.nines.find((n) => n.name === want)?.name ?? res.nines[Math.min(i, res.nines.length - 1)].name;
+      setScan({ st: 'done', res, f: pickName(front, 0), b: pickName(back, 1) });
+    } catch (e) { setScan({ st: 'error', err: (e as Error).message }); }
+  };
+  const applyScan = () => {
+    const res = scan.res!; const fn = res.nines.find((n) => n.name === scan.f)!, bn = res.nines.find((n) => n.name === scan.b)!;
+    const src = [...fn.holes, ...(holes.length > 9 ? bn.holes : [])];
+    const next = holes.map((h, i) => (src[i] ? { ...h, par: src[i].par, white: src[i].white ?? h.white ?? null } : h));
+    rebuild(r.gameIds, r.data.players, next, { front: fn.name, back: bn.name });
+    setScan({ st: 'idle' });
+  };
+  const [myName, setMyName] = useState(shareName());
+  const [pubName, setPubName] = useState(!!shareName());
+  const saveName = (v: string) => { setMyName(v); try { localStorage.setItem('golfmate.shareName', v.trim()); } catch { /* 무시 */ } };
   useEffect(() => {
     const name = r.courseName.trim();
     if (!shareEnabled() || !name || /^[ㄱ-ㅎ\s]+$/.test(name) || (!kr.some((c) => c[0] === name) && !state.courses.some((c) => c.name === name))) return;
@@ -317,11 +340,37 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
       {shared.st !== 'off' && r.courseName.trim() && shared.name === r.courseName.trim() && <div className="sharebox">
         {shared.st === 'loading' && <span>🤝 회원 공유 정보 찾는 중…</span>}
         {shared.st === 'ok' && shared.sc && <><span>🤝 회원 <b>{shared.sc.contributors}명</b>이 공유한 코스 정보{course ? '가 있어요' : '를 불러왔어요'} <span className="mute">({new Date(shared.sc.updatedAt).toLocaleDateString('ko-KR')} 최신)</span></span>
+          <ul className="credits">
+            {shared.sc.credits.slice(0, 5).map((c, i) => <li key={i}>🏅 <b>{c.by ? `${c.by}님` : '익명의 골퍼님'}</b>이 {new Date(c.at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}에 <b>{c.nines.join('·')}</b> 코스 {c.holes}개 홀 정보를 저장해 주셨어요. 감사합니다!</li>)}
+            {shared.sc.credits.length > 5 && <li className="mute">외 {shared.sc.credits.length - 5}분의 도움</li>}
+          </ul>
           {course && <button className="btn sm" onClick={() => { const ns = sharedToNines(shared.sc!); const f = ns[0].name, b = (ns[1] ?? ns[0]).name; rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b }); }}>공유 정보로 바꾸기</button>}</>}
         {shared.st === 'none' && <span>🤝 아직 공유된 정보가 없어요. 이번에 거리·OB를 입력하시면 다음 분부터 자동으로 떠요.</span>}
         {shared.st === 'error' && <span className="mute">🤝 공유 정보를 불러오지 못했어요(인터넷 연결 확인). 직접 입력은 그대로 가능해요.</span>}
       </div>}
       {!r.courseName && <p className="small mute" style={{ margin: '6px 2px 0' }}>전국 골프장 {kr.length || 515}곳을 이름·초성·지역(시군구)으로 찾을 수 있어요. 예: ㄹㄷㄴ, 춘천</p>}
+
+      {aiEnabled() && <label className={`scanbtn ${scan.st === 'reading' ? 'busy' : ''}`}>
+        <input type="file" accept="image/*" hidden disabled={scan.st === 'reading'} onChange={(e) => { void onScan(e.target.files?.[0]); e.target.value = ''; }} />
+        <span className="si">📷</span>
+        <span><b>{scan.st === 'reading' ? 'AI가 스코어카드를 읽는 중…' : '스코어카드 사진으로 자동 입력'}</b><br />
+          <span className="small mute">{scan.st === 'reading' ? '10~20초 정도 걸려요' : '카메라·사진·캡처 화면 모두 OK — AI가 코스·파·화이트 거리를 읽어요'}</span></span>
+      </label>}
+      {scan.st === 'error' && <p className="small" style={{ color: 'var(--bad)', margin: '6px 2px 0' }}>📷 {scan.err}</p>}
+      <Modal open={scan.st === 'done'} onClose={() => setScan({ st: 'idle' })} title="AI가 읽은 스코어카드 — 확인해 주세요">
+        {scan.res && <>
+          <p className="small mute" style={{ marginTop: 0 }}>AI는 틀릴 수 있어요. 숫자를 확인한 뒤 적용하세요. 적용 후에도 홀별로 고칠 수 있어요.{scan.res.unit === 'yd' ? ' (야드를 미터로 바꿨어요)' : ''}{scan.res.note ? ` · ${scan.res.note}` : ''}</p>
+          {scan.res.nines.map((n) => <div key={n.name} className="scanprev">
+            <b>{n.name}</b> <span className="small mute">파 {n.holes.reduce((a, h) => a + h.par, 0)}</span>
+            <div className="scangrid num">{n.holes.map((h, i) => <span key={i}><small>{i + 1}</small><b>P{h.par}</b><em>{h.white ?? '—'}</em></span>)}</div>
+          </div>)}
+          {scan.res.nines.length > 1 && <div className="grid2" style={{ marginTop: 8 }}>
+            <label className="f">전반에 적용<select value={scan.f} onChange={(e) => setScan({ ...scan, f: e.target.value })}>{scan.res.nines.map((n) => <option key={n.name}>{n.name}</option>)}</select></label>
+            <label className="f">후반에 적용<select value={scan.b} onChange={(e) => setScan({ ...scan, b: e.target.value })}>{scan.res.nines.map((n) => <option key={n.name}>{n.name}</option>)}</select></label>
+          </div>}
+          <button className="btn primary big" style={{ marginTop: 10 }} onClick={applyScan}>이대로 적용</button>
+        </>}
+      </Modal>
 
       <h3 style={{ marginTop: 14 }}>코스 선택</h3>
       {nines.length > 2 ? <div className="grid2">
@@ -358,7 +407,12 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
         </div>;
       })}
       {shareEnabled() && <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={share} onChange={(e) => { setShare(e.target.checked); try { localStorage.setItem('golfmate.shareOn', e.target.checked ? '1' : '0'); } catch { /* 무시 */ } }} />
-        <span className="small">내가 입력한 코스 정보(코스 이름·파·화이트 거리·OB)를 회원들과 공유 — 이름·위치 등 개인정보는 올라가지 않아요</span></label>}
+        <span className="small">내가 입력한 코스 정보(코스 이름·파·화이트 거리·OB)를 회원들과 공유 — 위치 등 개인정보는 올라가지 않아요</span></label>}
+      {shareEnabled() && share && <div className="sharename">
+        <label className="check"><input type="checkbox" checked={pubName} onChange={(e) => { setPubName(e.target.checked); if (!e.target.checked) saveName(''); else saveName(myName || (isDefaultName(r.data.players[0]?.name ?? '') ? '' : r.data.players[0]?.name ?? '')); }} />
+          <span className="small">🏅 감사 명단에 <b>내 이름 공개</b> (끄면 "익명의 골퍼"로 표시)</span></label>
+        {pubName && <input type="text" aria-label="공개할 이름" placeholder="공개할 이름·닉네임" maxLength={20} value={myName} onChange={(e) => saveName(e.target.value)} />}
+      </div>}
     </div>
   );
 }

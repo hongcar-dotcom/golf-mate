@@ -227,3 +227,11 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .cdrop { max-height: 60vh; overflow-y: auto }
 .cgroup { padding: 6px 14px; font-size: 12px; font-weight: 700; color: var(--mute); background: var(--soft) }
 .sharebox { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--green) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--green) 25%, var(--line)); font-size: 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.credits { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; width: 100%; font-size: 13px; line-height: 1.45 }
+.sharename { display: grid; gap: 6px; margin-top: 4px; padding-left: 2px }
+.scanbtn { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 14px; border-radius: 16px; border: 2px dashed var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--card)); cursor: pointer }
+.scanbtn .si { font-size: 28px } .scanbtn.busy { opacity: .7; animation: pulse 1.2s infinite }
+@keyframes pulse { 50% { opacity: .45 } }
+.scanprev { margin-top: 8px } .scangrid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; margin-top: 4px }
+.scangrid span { display: grid; justify-items: center; padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; font-size: 12px }
+.scangrid small { color: var(--mute); font-size: 10px } .scangrid em { font-style: normal; font-weight: 700 }

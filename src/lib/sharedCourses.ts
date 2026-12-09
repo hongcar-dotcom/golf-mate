@@ -5,8 +5,10 @@ import { SHARE_CONFIG, shareEnabled } from './shareConfig';
 
 export interface SharedHole { par: number; white: number | null; obL: boolean; obR: boolean }
 export interface SharedNine { name: string; holes: SharedHole[] }
-export interface Contribution { name: string; nines: SharedNine[]; device: string; at: number }
-export interface SharedCourse { nines: SharedNine[]; contributors: number; updatedAt: number }
+/** by: 입력자가 공개를 선택한 이름(없으면 익명) */
+export interface Contribution { name: string; nines: SharedNine[]; device: string; at: number; by?: string | null }
+export interface Credit { by: string | null; at: number; nines: string[]; holes: number }
+export interface SharedCourse { nines: SharedNine[]; contributors: number; updatedAt: number; credits: Credit[] }
 
 /** 골프장 이름 → 저장 키(공백·특수문자 제거) */
 export function courseKey(name: string): string {
@@ -33,7 +35,8 @@ export function sanitize(raw: unknown): Contribution | null {
     }
     if (holes.length === 9) nines.push({ name: nn.name.trim().slice(0, 20), holes });
   }
-  return nines.length ? { name: o.name.slice(0, 100), nines, device: o.device.slice(0, 40), at: int(o.at) ?? 0 } : null;
+  const by = typeof o.by === 'string' ? o.by.replace(/[<>]/g, '').trim().slice(0, 20) : '';
+  return nines.length ? { name: o.name.slice(0, 100), nines, device: o.device.slice(0, 40), at: int(o.at) ?? 0, by: by || null } : null;
 }
 
 const mode = <T,>(xs: T[]): T => {
@@ -60,7 +63,9 @@ export function consensus(list: Contribution[]): SharedCourse | null {
         obL: hs.filter((h) => h.obL).length * 2 > hs.length, obR: hs.filter((h) => h.obR).length * 2 > hs.length };
     }),
   }));
-  return { nines, contributors: cs.length, updatedAt: Math.max(...cs.map((c) => c.at)) };
+  const credits = cs.map((c) => ({ by: c.by ?? null, at: c.at, nines: c.nines.map((n) => n.name),
+    holes: c.nines.reduce((s, n) => s + n.holes.filter((h) => h.white != null || h.obL || h.obR).length, 0) })).sort((a, b) => b.at - a.at);
+  return { nines, contributors: cs.length, updatedAt: Math.max(...cs.map((c) => c.at)), credits };
 }
 
 /** 직접 입력한 정보가 있는 9홀만 올린다(기본값만 있는 코스는 다수결을 흐리므로 제외) */

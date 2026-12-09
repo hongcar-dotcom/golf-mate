@@ -219,3 +219,34 @@ describe('회원 공유 골프장 정보', () => {
     expect(hasUserData(nine('동', null, true))).toBe(true);
   });
 });
+
+describe('공유 감사 명단', () => {
+  const nine = (name: string, w: number | null) => ({ name, holes: Array.from({ length: 9 }, (_, i) => ({ par: 4, white: i < 3 ? w : null, obL: false, obR: false })) });
+  it('공개 이름·날짜·코스·입력 홀 수, 최신순, 익명 처리', () => {
+    const c = consensus([
+      sanitize({ name: 'X', device: 'a', at: 10, by: '  홍센터장 <b>', nines: [nine('동', 300)] })!,
+      sanitize({ name: 'X', device: 'b', at: 20, nines: [nine('동', 320), nine('서', 200)] })!,
+    ])!;
+    expect(c.credits).toEqual([{ by: null, at: 20, nines: ['동', '서'], holes: 6 }, { by: '홍센터장 b', at: 10, nines: ['동'], holes: 3 }]);
+  });
+});
+
+import { parseScorecard } from '../src/lib/scorecard';
+describe('스코어카드 AI 결과 검증', () => {
+  const h9 = (w: (number | null)[]) => w.map((x, i) => ({ par: i === 2 ? 3 : 4, white: x }));
+  it('JSON 추출, 야드→미터, 이상값 제거', () => {
+    const t = '결과입니다 ```json\n' + JSON.stringify({ unit: 'yd', nines: [{ name: '동', holes: h9([400, 380, 160, 9999, null, 350, 300, 410, 390]) }] }) + '\n```';
+    const r = parseScorecard(t)!;
+    expect(r.unit).toBe('yd');
+    expect(r.nines[0].name).toBe('동');
+    expect(r.nines[0].holes[0]).toEqual({ par: 4, white: 366 });
+    expect(r.nines[0].holes[3].white).toBeNull();
+    expect(r.nines[0].holes[2].par).toBe(3);
+  });
+  it('9홀이 아니거나 파가 이상하면 그 코스 제외, 이름 없으면 OUT/IN', () => {
+    const r = parseScorecard(JSON.stringify({ unit: 'm', nines: [{ holes: h9([1, 2, 3]) }, { holes: [...h9(Array(9).fill(300)).slice(0, 8), { par: 9, white: 300 }] }, { holes: h9(Array(9).fill(320)) }, { holes: h9(Array(9).fill(330)) }] }))!;
+    expect(r.nines.map((n) => n.name)).toEqual(['OUT', 'IN']);
+    expect(r.nines[0].holes[0].white).toBe(320);
+    expect(parseScorecard('읽을 수 없음')).toBeNull();
+  });
+});
