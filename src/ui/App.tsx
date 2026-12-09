@@ -24,6 +24,16 @@ export default function App() {
   const [{ tab, sub }, setRoute] = useState(readHash);
   const [msg, setMsg] = useState<string | null>(null);
 
+  // 숫자 칸을 누르면 기존 값이 통째로 선택되어 바로 새 숫자를 칠 수 있게
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLInputElement;
+      if (el?.tagName === 'INPUT' && (el.type === 'number' || el.inputMode === 'numeric' || el.inputMode === 'decimal') && el.value)
+        setTimeout(() => { try { el.select(); } catch { /* 일부 브라우저 미지원 */ } }, 0);
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, []);
   useEffect(() => {
     const on = () => setRoute(readHash());
     window.addEventListener('hashchange', on);

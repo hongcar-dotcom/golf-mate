@@ -31,6 +31,10 @@ export default function Setup() {
   }, [draft]); // eslint-disable-line
   const [step, setStep] = useState(0);
   const [armCancel, setArmCancel] = useState(false);
+  const go2 = (i: number) => {
+    setStep(i); window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => document.querySelectorAll('.steps .step')[i]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }), 50);
+  };
   if (!draft) return null;
   const r = draft;
   const upd = (patch: Partial<SavedRound>) => dispatch({ t: 'upsertRound', round: { ...r, ...patch } });
@@ -46,7 +50,7 @@ export default function Setup() {
         <button onClick={() => { if (armCancel) { dispatch({ t: 'deleteRound', id: r.id }); go('home'); } else { setArmCancel(true); toast('한 번 더 누르면 설정을 취소합니다'); setTimeout(() => setArmCancel(false), 3000); } }}>{armCancel ? '정말 취소' : '취소'}</button></header>
       <div className="wrap">
         <div className="steps" role="tablist">
-          {STEPS.map((s, i) => <button key={s} role="tab" aria-selected={i === step} className={`step ${i === step ? 'on' : i < step ? 'done' : ''}`} onClick={() => setStep(i)}>{i + 1}. {s}</button>)}
+          {STEPS.map((s, i) => <button key={s} role="tab" aria-selected={i === step} className={`step ${i === step ? 'on' : i < step ? 'done' : ''}`} onClick={() => go2(i)}>{i < step ? '✓' : i + 1}. {s}</button>)}
         </div>
         {step === 0 && <PlayersStep r={r} upd={upd} rebuild={rebuild} />}
         {step === 1 && <CourseStep r={r} upd={upd} rebuild={rebuild} />}
@@ -58,7 +62,7 @@ export default function Setup() {
             <RuleCard r={r} />
             <ul className="check-list" style={{ marginTop: 12 }}>
               {errors.map((e, i) => <li key={i} className="lv-error">{e.text}</li>)}
-              {!allAgreed && <li className="lv-warn">모든 참가자의 룰 동의가 필요합니다(4단계).</li>}
+              {!allAgreed && <li className="lv-warn">모든 참가자의 룰 동의가 필요합니다. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => go2(3)}>동의하러 가기</button></li>}
               {!r.courseName && <li className="lv-info">골프장 이름이 비어 있습니다(선택).</li>}
               <li className="lv-info">시작 후에는 게임 규칙·예상 스코어를 변경할 수 없습니다.</li>
             </ul>
@@ -73,9 +77,11 @@ export default function Setup() {
               }}>라운딩 시작</button>
           </div>
         )}
-        <div className="row between">
-          <button className="btn" disabled={step === 0} onClick={() => setStep(step - 1)}>이전</button>
-          {step < 4 && <button className="btn gold" onClick={() => { setStep(step + 1); if (step === 2 && errors.length) toast('게임 설정에 수정할 항목이 있습니다'); }}>다음</button>}
+        <div className="wizbar">
+          <button className="btn" disabled={step === 0} onClick={() => go2(step - 1)}>← 이전</button>
+          <span className="wizdots" aria-hidden>{STEPS.map((_, i) => <i key={i} className={i === step ? 'on' : i < step ? 'done' : ''} />)}</span>
+          {step < 4 ? <button className="btn gold" onClick={() => { go2(step + 1); if (step === 2 && errors.length) toast('게임 설정에 수정할 항목이 있습니다'); }}>다음: {STEPS[step + 1]} →</button>
+            : <span style={{ minWidth: 80 }} />}
         </div>
       </div>
     </>
@@ -141,7 +147,6 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
       {more && <div className="pdetail">
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
         {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
-        <label className="f">공식 핸디 인덱스<input type="number" step="0.1" inputMode="decimal" value={p.officialIndex ?? ''} onChange={(e) => edit({ officialIndex: e.target.value === '' ? null : Number(e.target.value) })} /></label>
         <span className="small mute">핸디는 게임용 간편값(공식 WHS 아님). 최근 스코어를 넣으면 평균−72로 자동 추정됩니다.</span>
       </div>}
     </div>
@@ -216,15 +221,25 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
       </div>
       {gps && <p className="small mute">{gps}</p>}
       <h3>홀 정보 {r.courseId ? <span className="badge">저장된 골프장</span> : <span className="badge v-kr-unverified">기본 파72 배치 — 실제 코스와 다를 수 있음</span>}</h3>
-      <div className="scroll"><table className="t num">
+      <p className="small mute" style={{ margin: '0 0 6px' }}>홀을 누르면 파가 3 → 4 → 5 순서로 바뀝니다.</p>
+      {[holes.slice(0, 9), holes.slice(9)].filter((x) => x.length).map((half, hi) => (
+        <div key={hi} className="pargrid">
+          <span className="parlabel">{hi === 0 ? '전반' : '후반'}<b className="num">{half.reduce((s2, h) => s2 + h.par, 0)}</b></span>
+          {half.map((h) => {
+            const i = holes.indexOf(h);
+            return <button key={h.number} className={`parbtn p${h.par}`} aria-label={`${h.number}번 홀 파 ${h.par}`}
+              onClick={() => setHoles(holes.map((x, j) => (j === i ? { ...x, par: x.par >= 5 ? 3 : x.par + 1 } : x)))}>
+              <small>{h.number}</small><b className="num">{h.par}</b></button>;
+          })}
+        </div>
+      ))}
+      {useSI && <div className="scroll"><table className="t num">
         <thead><tr><th>홀</th>{holes.map((h) => <th key={h.number}>{h.number}</th>)}</tr></thead>
         <tbody>
-          <tr><td>파</td>{holes.map((h, i) => <td key={h.number}><select aria-label={`${h.number}번 홀 파`} style={{ minHeight: 40, width: 48, padding: 2 }} value={h.par}
-            onChange={(e) => setHoles(holes.map((x, j) => (j === i ? { ...x, par: Number(e.target.value) } : x)))}>{[3, 4, 5, 6].map((v) => <option key={v}>{v}</option>)}</select></td>)}</tr>
-          {useSI && <tr><td>SI</td>{holes.map((h, i) => <td key={h.number}><input aria-label={`${h.number}번 홀 핸디캡`} type="number" style={{ minHeight: 40, width: 48, padding: 2 }} value={h.si ?? ''}
-            onChange={(e) => setHoles(holes.map((x, j) => (j === i ? { ...x, si: e.target.value === '' ? null : Number(e.target.value) } : x)))} /></td>)}</tr>}
+          <tr><td>SI</td>{holes.map((h, i) => <td key={h.number}><input aria-label={`${h.number}번 홀 핸디캡`} type="number" inputMode="numeric" style={{ minHeight: 40, width: 48, padding: 2 }} value={h.si ?? ''}
+            onChange={(e) => setHoles(holes.map((x, j) => (j === i ? { ...x, si: e.target.value === '' ? null : Number(e.target.value) } : x)))} /></td>)}</tr>
         </tbody>
-      </table></div>
+      </table></div>}
       <p className="small mute">합계 파 {holes.reduce((s, h) => s + h.par, 0)}. {useSI ? '' : `홀 핸디캡(SI) 미입력 시 네트 계산은 임시 배분(${FALLBACK_SI.slice(0, 4).join(',')}…)을 사용합니다.`}</p>
       <div className="row">
         <label className="check"><input type="checkbox" checked={useSI} onChange={(e) => setUseSI(e.target.checked)} /><span>홀 핸디캡(SI) 입력</span></label>
@@ -361,11 +376,16 @@ function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) =>
       <div className="card">
         <h2>참가자 동의</h2>
         <p className="small mute">모든 특별 규칙은 시작 전에 확정되며 경기 중 변경할 수 없습니다. 룰을 바꾸면 동의가 초기화됩니다.</p>
-        {r.data.players.map((p) => (
-          <label key={p.id} className="check"><input type="checkbox" checked={r.rules.agreedBy.includes(p.id)}
-            onChange={(e) => upd({ rules: { ...r.rules, agreedBy: e.target.checked ? [...r.rules.agreedBy, p.id] : r.rules.agreedBy.filter((x) => x !== p.id) } })} />
-            <span>{p.name} — 오늘의 룰과 게임 규칙에 동의합니다</span></label>
-        ))}
+        <div className="agree">
+          {r.data.players.map((p, i) => {
+            const on = r.rules.agreedBy.includes(p.id);
+            return <button key={p.id} className={`agreebtn ${on ? 'on' : ''}`} style={{ ['--pc' as string]: playerColor(i) }} aria-pressed={on}
+              onClick={() => upd({ rules: { ...r.rules, agreedBy: on ? r.rules.agreedBy.filter((x) => x !== p.id) : [...r.rules.agreedBy, p.id] } })}>
+              <span className="ck">{on ? '✓' : ''}</span>{p.name}<small>{on ? '동의함' : '눌러서 동의'}</small></button>;
+          })}
+        </div>
+        {r.data.players.some((p) => !r.rules.agreedBy.includes(p.id)) &&
+          <button className="btn" style={{ width: '100%', marginTop: 8 }} onClick={() => upd({ rules: { ...r.rules, agreedBy: r.data.players.map((p) => p.id) } })}>전원 동의 (모두 확인했어요)</button>}
         <p className="small mute">요약: {ruleSummary(r.rules.choices).filter((x) => !x.official).length}개 항목 친목 특례</p>
       </div>
     </>

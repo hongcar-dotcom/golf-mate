@@ -154,3 +154,27 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .ptile .pavg { font-size: 14px; color: var(--mute) } .ptile .pavg b { font-size: 18px; color: var(--pc) }
 .ptile.yellow-fix .pno { color: #1d1a12 }
 .ptile.yellow-fix .hb, .ptile.yellow-fix .pavg b { color: #9a7300 }
+
+/* 설정 마법사 하단 고정 바 */
+.wizbar { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 10px 4px; margin: 0 -4px; border-radius: 16px }
+.wizbar .btn { min-height: 52px; padding: 0 16px; font-weight: 700 }
+.wizbar .btn.gold { flex: 1; max-width: 220px }
+.wizdots { display: flex; gap: 5px } .wizdots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line) }
+.wizdots i.done { background: var(--green) } .wizdots i.on { background: var(--gold); width: 18px; border-radius: 4px }
+/* 파 입력 그리드 */
+.pargrid { display: grid; grid-template-columns: 44px repeat(9, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; align-items: stretch }
+.parlabel { display: grid; place-items: center; font-size: 11px; color: var(--mute); line-height: 1.2 } .parlabel b { font-size: 15px; color: var(--ink) }
+.parbtn { border: 1px solid var(--line); border-radius: 10px; background: var(--card); min-height: 54px; padding: 2px 0; display: grid; place-items: center; cursor: pointer; color: var(--ink) }
+.parbtn small { font-size: 10px; color: var(--mute) } .parbtn b { font-size: 19px; line-height: 1 }
+.parbtn.p3 { background: color-mix(in srgb, #2f6fd6 10%, var(--card)); border-color: color-mix(in srgb, #2f6fd6 35%, var(--line)) }
+.parbtn.p5 { background: color-mix(in srgb, #d9484f 10%, var(--card)); border-color: color-mix(in srgb, #d9484f 35%, var(--line)) }
+.parbtn:active { transform: scale(.94) }
+/* 룰 동의 버튼 */
+.agree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px }
+.agreebtn { --pc: #2f6fd6; display: grid; justify-items: center; gap: 2px; padding: 12px 6px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--pc) 40%, var(--line)); background: var(--card); font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer }
+.agreebtn small { font-size: 12px; font-weight: 500; color: var(--mute) }
+.agreebtn .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--pc); display: grid; place-items: center; color: #fff; font-size: 15px }
+.agreebtn.on { background: color-mix(in srgb, var(--pc) 12%, var(--card)); border-color: var(--pc) } .agreebtn.on .ck { background: var(--pc) }
+/* 스코어 입력 — 참가자 색 */
+.prow { box-shadow: inset 0 4px 0 var(--pc, transparent) }

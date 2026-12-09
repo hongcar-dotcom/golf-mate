@@ -132,7 +132,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
             const team = teams ? (teams[0].includes(p.id) ? 'teamA' : 'teamB') : '';
             const delta = res.reports.find((x) => x.hole === h)?.deltas[p.id];
             return (
-              <div key={p.id} className={`prow ${team}`}>
+              <div key={p.id} className={`prow ${team}`} style={{ ['--pc' as string]: playerColor(r.data.players.findIndex((x) => x.id === p.id)) }}>
                 <div className="who"><b><span className="pdot" style={{ background: playerColor(r.data.players.findIndex((x) => x.id === p.id)) }} />{p.name}</b><span className="num gold">{G(res.balances[p.id])}{delta != null && delta !== 0 ? <span className={delta > 0 ? 'good' : 'bad'}> ({signed(delta)})</span> : null}</span></div>
                 <div className="scoreline">
                   <button className="step-btn" aria-label={`${p.name} 타수 빼기`} onClick={() => setScore(p.id, { ...s, strokes: Math.max(1, s.strokes! - 1) })}>−</button>
