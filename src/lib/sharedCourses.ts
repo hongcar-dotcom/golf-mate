@@ -10,7 +10,8 @@ export interface SharedCourse { nines: SharedNine[]; contributors: number; updat
 
 /** 골프장 이름 → 저장 키(공백·특수문자 제거) */
 export function courseKey(name: string): string {
-  return name.normalize('NFC').replace(/㈜|\(주\)|주식회사/g, '').replace(/[\s/\\.#$[\]?%]/g, '').toLowerCase().slice(0, 100) || 'unknown';
+  const k = name.normalize('NFC').replace(/㈜|\(주\)|주식회사/g, '').replace(/[\s/\\.#$[\]?%]/g, '').toLowerCase().slice(0, 100) || 'unknown';
+  return /^__.*__$/.test(k) ? 'c' + k : k; // Firestore 예약 이름(__x__) 피하기
 }
 
 const int = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x) : null);
