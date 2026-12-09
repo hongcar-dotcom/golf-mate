@@ -275,3 +275,25 @@ describe('정산표·현황판 요약', () => {
     expect(rk[rk.length - 1].rank.a).toBe(1);
   });
 });
+
+import { HP_COURSES } from '../src/data/courseHoles';
+import { hpProblems, hpToNines, ydToM } from '../src/lib/homepageCourses';
+
+describe('골프장 홈페이지 기준 홀 정보', () => {
+  it('모든 데이터가 9홀·파 3~6·거리 상식 범위', () => {
+    for (const [name, c] of Object.entries(HP_COURSES)) expect([name, hpProblems(c)]).toEqual([name, []]);
+  });
+  it('이름이 전국 골프장 목록과 일치하고 출처·날짜가 있음', () => {
+    for (const [name, c] of Object.entries(HP_COURSES)) {
+      expect(KR_COURSES.some((k) => k[0] === name)).toBe(true);
+      expect(c.url).toMatch(/^https:\/\//);
+      expect(c.at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+  it('야드→미터 변환, 코스 변환', () => {
+    expect(ydToM(394)).toBe(360);
+    const ns = hpToNines(HP_COURSES['한원컨트리클럽']);
+    expect(ns.map((n) => n.name)).toEqual(['고구려', '백제', '신라']);
+    expect(ns[0].holes[0]).toMatchObject({ number: 1, par: 4, white: 313 });
+  });
+});

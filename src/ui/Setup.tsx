@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, VBadge, Modal } from './common';
 import { uid, type SavedRound, type Course } from './store';
 import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
@@ -15,6 +15,7 @@ import type { Player } from '../engine/types';
 import { RuleCard } from './RuleCard';
 import type { KrCourse } from '../data/krCourses';
 import { fetchShared, pushShared, deviceId, hasUserData, type SharedCourse } from '../lib/sharedCourses';
+import { hpToNines, type HpCourse } from '../lib/homepageCourses';
 import { shareEnabled, aiEnabled } from '../lib/shareConfig';
 import type { CardResult } from '../lib/scorecard';
 
@@ -263,6 +264,25 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
     rebuild(r.gameIds, r.data.players, next, { front: fn.name, back: bn.name });
     setScan({ st: 'idle' });
   };
+  // 골프장 홈페이지 기준 기본값(회원 공유 정보가 있으면 그쪽이 우선)
+  const [hp, setHp] = useState<{ name: string; c: HpCourse } | null>(null);
+  const hpApplied = useRef('');
+  useEffect(() => {
+    const name = r.courseName.trim();
+    if (!name || /^[ㄱ-ㅎ\s]+$/.test(name)) { setHp(null); return; }
+    let alive = true;
+    import('../data/courseHoles').then((m) => {
+      if (!alive) return;
+      const c = m.HP_COURSES[name];
+      setHp(c ? { name, c } : null);
+      if (c && !r.courseId && hpApplied.current !== name && !r.data.holes.some((h) => h.white != null || h.obL || h.obR)) {
+        const ns = hpToNines(c); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
+        hpApplied.current = name;
+        rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b });
+      }
+    }).catch(() => setHp(null));
+    return () => { alive = false; };
+  }, [r.courseName]); // eslint-disable-line
   const [myName, setMyName] = useState(shareName());
   const [pubName, setPubName] = useState(!!shareName());
   const saveName = (v: string) => { setMyName(v); try { localStorage.setItem('golfmate.shareName', v.trim()); } catch { /* 무시 */ } };
@@ -274,7 +294,8 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
     const t = setTimeout(() => {
       fetchShared(name).then((sc) => {
         setShared({ st: sc ? 'ok' : 'none', sc: sc ?? undefined, name });
-        if (sc && !r.courseId && !r.data.holes.some((h) => h.white != null || h.obL || h.obR)) {
+        if (sc && !r.courseId && (hpApplied.current === name || !r.data.holes.some((h) => h.white != null || h.obL || h.obR))) {
+          hpApplied.current = '';
           const ns = sharedToNines(sc); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
           rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b });
         }
@@ -286,7 +307,8 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
   const course = state.courses.find((c) => c.id === r.courseId);
   const front = r.front ?? 'OUT', back = r.back ?? 'IN';
   const sharedNines = shared.sc && shared.name === r.courseName.trim() ? sharedToNines(shared.sc) : null;
-  const nines = course ? mergeNines(ninesOf(course), holes, front, back) : sharedNines ? mergeNines(sharedNines, holes, front, back) : [];
+  const hpNines = hp && hp.name === r.courseName.trim() ? hpToNines(hp.c) : null;
+  const nines = course ? mergeNines(ninesOf(course), holes, front, back) : sharedNines ? mergeNines(sharedNines, holes, front, back) : hpNines ? mergeNines(hpNines, holes, front, back) : [];
   const pick = (c: Course) => {
     const ns = ninesOf(c); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
     rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { courseName: c.name, courseId: c.id, front: f, back: b });
@@ -337,7 +359,12 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
         </div>}
       </div>
       {gps && <p className="small mute" style={{ margin: '6px 2px 0' }}>{gps}</p>}
-      {krInfo && <p className="small" style={{ margin: '6px 2px 0' }}>📋 {krInfo} <span className="mute">— 공공데이터(문체부, 2024-12-31). 코스 이름·홀별 파·거리·OB는 원자료에 없어 직접 입력해 주세요.</span></p>}
+      {krInfo && <p className="small" style={{ margin: '6px 2px 0' }}>📋 {krInfo} <span className="mute">— 공공데이터(문체부, 2024-12-31).{!hpNines && ' 코스 이름·홀별 파·거리·OB는 원자료에 없어 직접 입력해 주세요.'}</span></p>}
+      {hpNines && !course && <div className="sharebox hpbox">
+        <span>🏠 <b>골프장 홈페이지</b> 기준 코스·화이트 티 거리{shared.st === 'ok' ? '도 있어요(회원 공유 정보를 우선 사용)' : '를 불러왔어요'}</span>
+        <span className="small mute" style={{ display: 'block' }}>확인 {hp!.c.at} · {hp!.c.unit === 'yd' ? '야드를 미터로 변환' : hp!.c.unit === 'm?' ? '단위 표기가 없어 미터로 가정' : '미터'} · {hp!.c.tee} 티{hp!.c.how === 'image' ? ' · 이미지 AI 판독' : ''} · 출처 {(() => { try { return new URL(hp!.c.url).host.replace(/^www\./, ''); } catch { return hp!.c.url; } })()}<br />실제와 다르면 아래 홀 정보를 고쳐 주세요. 고친 정보는 회원 공유로 다음 분께 전해져요.</span>
+        {shared.st === 'ok' && !course && <button className="btn sm" onClick={() => { const ns = hpToNines(hp!.c); const f = ns[0].name, b = (ns[1] ?? ns[0]).name; rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { front: f, back: b }); }}>홈페이지 정보로 바꾸기</button>}
+      </div>}
       {shared.st !== 'off' && r.courseName.trim() && shared.name === r.courseName.trim() && <div className="sharebox">
         {shared.st === 'loading' && <span>🤝 회원 공유 정보 찾는 중…</span>}
         {shared.st === 'ok' && shared.sc && <><span>🤝 회원 <b>{shared.sc.contributors}명</b>이 공유한 코스 정보{course ? '가 있어요' : '를 불러왔어요'} <span className="mute">({new Date(shared.sc.updatedAt).toLocaleDateString('ko-KR')} 최신)</span></span>
