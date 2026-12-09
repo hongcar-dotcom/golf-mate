@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useStore } from './store';
+import { useStore, IS_TEST } from './store';
 import { AppCtx, Icon, useApp, type Tab } from './common';
 import Home from './Home';
 import Setup from './Setup';
@@ -50,6 +50,7 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={{ state, dispatch, go, toast, tab, sub }}>
+      {IS_TEST && <div className="testbar" role="note">테스트 버전 — 실제 앱 기록과 분리되어 있습니다</div>}
       <div className="app">{body}</div>
       <nav className="nav" aria-label="주 메뉴"><div className="in">
         {TABS.map((t) => (

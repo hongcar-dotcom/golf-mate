@@ -1,7 +1,9 @@
 name: Deploy to GitHub Pages
+# main → 실제 앱(https://hongcar-dotcom.github.io/golf-mate/)
+# test → 테스트 앱(https://hongcar-dotcom.github.io/golf-mate/test/)
 on:
   push:
-    branches: [main]
+    branches: [main, test]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,22 +11,31 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - name: Build live app (main)
+        run: |
+          git clone --depth 1 -b main https://github.com/${{ github.repository }} live
+          cd live && npm ci && npm test && npm run build
+          mkdir -p ../out && cp -r dist/* ../out/
+      - name: Build test app (test branch)
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/${{ github.repository }} test >/dev/null; then
+            git clone --depth 1 -b test https://github.com/${{ github.repository }} stage
+            cd stage && npm ci && npm test && npm run build
+            mkdir -p ../out/test && cp -r dist/* ../out/test/
+          else
+            echo "test 브랜치 없음 — 테스트 앱 생략"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: out
   deploy:
     needs: build
     runs-on: ubuntu-latest

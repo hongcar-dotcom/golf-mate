@@ -40,7 +40,9 @@ export interface AppState {
   customGames: CustomGame[];
 }
 
-const KEY = 'golfmate.v2';
+/** 테스트 앱(/test/)은 실제 앱 기록과 섞이지 않도록 별도 저장 공간을 쓴다 */
+export const IS_TEST = typeof location !== 'undefined' && /\/test(\/|$)/.test(location.pathname);
+const KEY = IS_TEST ? 'golfmate.v2.test' : 'golfmate.v2';
 export const emptyState = (): AppState => ({ v: 2, rounds: [], activeRoundId: null, friends: [], groups: [], courses: [], customGames: [] });
 
 export function load(): AppState {

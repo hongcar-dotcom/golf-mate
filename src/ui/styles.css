@@ -120,3 +120,5 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 @keyframes deal { from { transform: translateY(-24px) rotate(-8deg); opacity: .2 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .gcard, .gcard.moved, .step-btn:active { animation: none; transition: none; transform: none } }
 @media (max-width: 380px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) } .bigscore b { font-size: 48px } .scoreline { grid-template-columns: 62px 1fr 62px } }
+
+.testbar { position: sticky; top: 0; z-index: 50; background: #b3261e; color: #fff; text-align: center; font-size: 13px; font-weight: 700; padding: calc(4px + env(safe-area-inset-top)) 8px 4px }
