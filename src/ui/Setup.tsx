@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, VBadge } from './common';
-import { uid, type SavedRound } from './store';
+import { uid, type SavedRound, type Course } from './store';
 import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
-import { validateConfig, defaultHoles, DEFAULT_PARS_72 } from '../engine/composer';
-import { FALLBACK_SI } from '../engine/scoring';
+import { validateConfig, specialMulliganSlot } from '../engine/composer';
+import { matchName, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
+import { defaultMulligan, mulliganChoice } from '../lib/mulligan';
 import { recommend, suggestPrediction, estimateHandicap, type Relation, type Situation } from '../lib/recommend';
 import { RULE_ITEMS, RULE_PRESETS, isOfficialRecord, maxStrokesFromRules, ruleSummary } from '../lib/rules';
 import { getLocation, mapLinks } from '../lib/nineteen';
@@ -14,14 +15,28 @@ import { RuleCard } from './RuleCard';
 
 const STEPS = ['참가자', '골프장', '게임', '오늘의 룰', '시작'];
 const STYLES = ['진검승부형', '승부욕 강한형', '전략형', '명랑골프형', '접대골프형', '실력향상형', '초보골퍼', '친목형'];
-const QUICK = [
-  { ids: ['skins_pool'], title: '한국 클래식 스킨스', sub: '400G 풀 · 홀당 20G · 니어리스트' },
-  { ids: ['369'], title: '369 개인전', sub: '3홀 구간 30/20/10G' },
-  { ids: ['team_skins'], title: '2:2 팀 스킨스', sub: '베스트볼 · 기여도 배분' },
-  { ids: ['rot3', 'nearest'], title: '3홀 파트너 교체', sub: '모두와 2번씩 한 팀' },
-  { ids: ['skins', 'oppa33h'], title: '스킨스 + 오빠삼삼해', sub: '가장 대중적인 조합' },
-  { ids: ['gm_boss_fun', 'honest'], title: '사장님 명랑골프', sub: '부담 적은 보호 모드' },
+/** 빠른 시작: 가장 많이 하는 것부터. 카테고리를 누르면 세부 게임 선택 */
+const QUICK_CATS: { id: string; icon: string; title: string; sub: string; ids: string[]; addon?: boolean }[] = [
+  { id: 'solo', icon: '🏆', title: '개인전', sub: '스킨스·369·타당 — 제일 많이 하는 그것', ids: ['skins_pool', 'skins', '369', 'tadang', 'stroke', 'match', 'stableford', 'new_peoria', 'gm_boss_fun'] },
+  { id: 'team', icon: '🤝', title: '2:2 팀전', sub: '라스베이거스·팀 스킨스·베스트볼', ids: ['vegas_kr', 'team_skins', 'best_ball', 'team_sum', 'fourball', 'team_match', 'vegas_new'] },
+  { id: 'draw', icon: '🎲', title: '뽑기 · 파트너 교체', sub: '오늘의 운명은 제비뽑기에', ids: ['ppopgi', 'joker', 'rot3', 'rot1', 'rot6', 'jwatan', 'longijjal', 'gm_partner_luck'] },
+  { id: 'one3', icon: '🐺', title: '1:3 · 독고다이', sub: '후세인·울프·독립군', ids: ['hussein13', 'wolf', 'lone_army', 'hussein12', 'jopok'] },
+  { id: 'addon', icon: '🌶️', title: '벌칙 · 보너스 추가', sub: '메인 게임에 양념 치기(여러 개 선택)', ids: ['oppa33h', 'g7', 'oecd', 'cards5', 'snake', 'nearest', 'longest', 'bbb'], addon: true },
 ];
+const cleanName = (n: string) => n.replace(/\s*\(프리셋 [A-Z]\)/, '');
+/** 모임 성격 — 센스 있게, 살짝 설레게 */
+const RELATIONS: [Relation, string, string][] = [
+  ['friends', '찐친 모임', '봐주는 거 없음. 우정은 18홀 뒤에'],
+  ['colleagues', '회사 동료', '월요일에 또 봐야 하니 적당히'],
+  ['business', '거래처 접대', '오늘은 져야 산다'],
+  ['firstMeet', '첫 만남', '매너가 곧 스코어'],
+  ['club', '동호회 정모', '기록이 곧 명예'],
+  ['couples', '부부 동반', '집에 가서도 계속되는 승부'],
+  ['family', '가족 라운딩', '효도는 OK 거리로'],
+  ['some', '썸 라운딩 💘', '니어리스트보다 가까워지는 날'],
+  ['date', '커플 데이트 🍷', '진 사람이 오늘 밤 에스코트'],
+];
+const COMPETE: [Situation['competitive'], string][] = [['low', '😄 웃자고 친다'], ['mid', '😏 자존심은 지킨다'], ['high', '🔥 오늘 끝장 본다']];
 
 export default function Setup() {
   const { state, dispatch, go, toast } = useApp();
@@ -69,8 +84,20 @@ export default function Setup() {
             <button className="btn primary big" style={{ marginTop: 12 }} disabled={errors.length > 0 || !allAgreed}
               onClick={() => {
                 const now = Date.now();
-                upd({ status: 'playing', startedAt: now, currentHole: r.data.holes[0].number,
-                  config: { ...r.config, maxStrokes: r.config.maxStrokes ?? maxStrokesFromRules(r.rules.choices) },
+                // 골프장 자동 저장(사용자 입력 데이터 + 현재 위치)
+                let courseId = r.courseId;
+                if (r.courseName.trim()) {
+                  const ex = state.courses.find((c) => c.id === r.courseId);
+                  courseId = ex?.id ?? uid('c');
+                  const f = r.front ?? 'OUT', b = r.back ?? 'IN';
+                  dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region ?? '', holes: r.data.holes.map((h) => ({ ...h })),
+                    source: ex?.source ?? '사용자 입력', addedAt: ex?.addedAt ?? now, lat: ex?.lat ?? r.courseLoc?.lat ?? null, lng: ex?.lng ?? r.courseLoc?.lng ?? null,
+                    nines: mergeNines(ex ? ninesOf(ex) : [], r.data.holes, f, b) } });
+                }
+                const mul = r.rules.mulligan;
+                const slots = mul && mul.specialPrice > 0 ? [...r.config.slots, specialMulliganSlot(mul.specialPrice)] : r.config.slots;
+                upd({ status: 'playing', startedAt: now, currentHole: r.data.holes[0].number, courseId,
+                  config: { ...r.config, slots, maxStrokes: r.config.maxStrokes ?? maxStrokesFromRules(r.rules.choices) },
                   rules: { ...r.rules, agreedAt: now, official: isOfficialRecord(r.rules.choices) },
                   audit: [...r.audit, { at: now, by: 'host', action: '라운딩 시작', detail: `규칙 v${r.rules.version} · 게임 ${r.config.ruleVersion} · 시드 ${r.data.seed}` }] });
                 go('score');
@@ -94,7 +121,6 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
   edit: (x: Partial<Player>) => void; onDelete: () => void; onSave: () => void;
 }) {
   const [hcp, setHcp] = useState<string | null>(null); // 입력 중인 핸디캡 문자열
-  const [more, setMore] = useState(false);
   // 최근 스코어 3칸: 입력 중(예: '9')에도 숫자가 지워지지 않도록 칸별 문자열로 보관
   const [rs, setRs] = useState<string[]>(() => [0, 1, 2].map((k) => (p.recentScores?.[k] != null ? String(p.recentScores[k]) : '')));
   const setScoreAt = (k: number, v: string) => {
@@ -143,11 +169,9 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
         </div>
         <div className="pavg">평균 <b className="num">{avg == null ? '—' : avg.toFixed(1)}</b>{avg == null && <span className="small mute"> (미입력)</span>}</div>
       </div>
-      <button className="pmore" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '접기 ▲' : '상세 설정 ▼'}</button>
-      {more && <div className="pdetail">
+      {<div className="pdetail">
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
         {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
-        <span className="small mute">핸디는 게임용 간편값(공식 WHS 아님). 최근 스코어를 넣으면 평균−72로 자동 추정됩니다.</span>
       </div>}
     </div>
   );
@@ -185,7 +209,7 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
         {ps.length < 4 && <button className="ptile add" style={{ ['--pc' as string]: playerColor(ps.length) }}
           onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}><span className="plus">+</span>참가자 추가</button>}
       </div>
-      <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디캡 칸을 누르면 기본값이 지워져 바로 입력됩니다. 핸디캡은 − / + 로도 조절할 수 있어요.</p>
+      <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디 칸을 누르면 기본값이 지워져 바로 입력돼요. 핸디는 게임용 간편값(공식 아님)이며, 최근 스코어를 넣으면 평균−72로 자동 계산돼요.</p>
       <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={r.consentGender} onChange={(e) => upd({ consentGender: e.target.checked })} />
         <span className="small">팀 편성(혼성·남녀 대결)에 성별을 사용하는 데 참가자 전원이 동의했습니다. 체크하지 않으면 성별을 입력·사용하지 않습니다.</span></label>
     </div>
@@ -193,63 +217,98 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
 }
 
 function CourseStep({ r, upd, rebuild }: StepProps) {
-  const { state, dispatch, toast } = useApp();
+  const { state } = useApp();
+  const [q, setQ] = useState(r.courseName);
+  const [focus, setFocus] = useState(false);
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(r.courseLoc ?? null);
   const [gps, setGps] = useState<string | null>(null);
-  const [useSI, setUseSI] = useState(r.data.holes.some((h) => h.si != null));
   const holes = r.data.holes;
   const setHoles = (hs: typeof holes) => rebuild(r.gameIds, r.data.players, hs);
+  const course = state.courses.find((c) => c.id === r.courseId);
+  const front = r.front ?? 'OUT', back = r.back ?? 'IN';
+  const nines = course ? mergeNines(ninesOf(course), holes, front, back) : [];
+  const pick = (c: Course) => {
+    const ns = ninesOf(c); const f = ns[0].name, b = (ns[1] ?? ns[0]).name;
+    rebuild(r.gameIds, r.data.players, composeHoles(ns, f, b), { courseName: c.name, courseId: c.id, front: f, back: b });
+    setQ(c.name); setFocus(false);
+  };
+  const locate = () => {
+    setGps('📍 현재 위치 확인 중…');
+    getLocation().then((loc) => setHere({ lat: loc.lat, lng: loc.lng })).catch((e) => setGps((e as Error).message));
+  };
+  useEffect(() => { if (r.mode === 'field' && !r.courseName && !here) locate(); }, []); // eslint-disable-line
+  useEffect(() => {
+    if (!here) return;
+    const near = nearest(here, state.courses, 5);
+    if (near && !r.courseName) { pick(near.item); setGps(`📍 가장 가까운 골프장 "${near.item.name}" (${near.km.toFixed(1)}km)을 자동으로 골랐어요.`); }
+    else if (!near) setGps('📍 위치 확인됨. 근처에 저장된 골프장이 아직 없어요. 이름을 입력하면 라운딩 시작 때 이 위치로 저장되어 다음부터 자동으로 떠요.');
+    if (!r.courseLoc) upd({ courseLoc: here });
+  }, [here]); // eslint-disable-line
+  const hits = state.courses.filter((c) => matchName(q, c.name))
+    .map((c) => ({ c, km: here && c.lat != null && c.lng != null ? distanceKm(here, { lat: c.lat, lng: c.lng }) : null }))
+    .sort((x, y) => (x.km ?? 1e9) - (y.km ?? 1e9)).slice(0, 8);
+  const setNine = (half: 'front' | 'back', name: string) => {
+    if (!course) return upd({ [half]: name } as Partial<SavedRound>);
+    const f = half === 'front' ? name : front, b = half === 'back' ? name : back;
+    rebuild(r.gameIds, r.data.players, composeHoles(nines, f, b), { front: f, back: b });
+  };
+  const setHole = (i: number, patch: Partial<(typeof holes)[number]>) => setHoles(holes.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
     <div className="card">
       <h2>골프장</h2>
       <div className="row" style={{ marginBottom: 10 }}>
         <button className={`chip ${r.mode === 'field' ? 'on' : ''}`} onClick={() => upd({ mode: 'field' })}>필드</button>
         <button className={`chip ${r.mode === 'screen' ? 'on' : ''}`} onClick={() => upd({ mode: 'screen' })}>스크린골프</button>
+        {r.mode === 'field' && <button className="chip" onClick={locate}>📍 내 위치로 찾기</button>}
       </div>
-      <label className="f">골프장 이름<input type="text" list="courses" value={r.courseName} placeholder="직접 입력 또는 저장된 골프장 선택"
-        onChange={(e) => {
-          const c = state.courses.find((x) => x.name === e.target.value);
-          if (c) rebuild(r.gameIds, r.data.players, c.holes.map((h) => ({ ...h })), { courseName: c.name, courseId: c.id });
-          else upd({ courseName: e.target.value, courseId: undefined });
-        }} /></label>
-      <datalist id="courses">{state.courses.map((c) => <option key={c.id} value={c.name} />)}</datalist>
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn sm" onClick={async () => {
-          try { const loc = await getLocation(); setGps(`현재 위치 확인됨(정확도 약 ${Math.round(loc.accuracy)}m). 국내 골프장 DB가 아직 연결되지 않아 자동 추천은 제공하지 못합니다 — 지도에서 주변 골프장을 확인한 뒤 이름을 입력하세요.`); }
-          catch (e) { setGps((e as Error).message); }
-        }}>골프장 자동 찾기(GPS)</button>
-        <a className="btn sm" href={mapLinks('골프장')[0].url} target="_blank" rel="noreferrer">지도에서 주변 골프장</a>
+      <div className="csearch">
+        <input type="search" aria-label="골프장 검색" placeholder="골프장 이름 또는 초성 (예: ㅅㅋㅇ)" value={q} autoComplete="off"
+          onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
+          onChange={(e) => { setQ(e.target.value); const c = state.courses.find((x) => x.name === e.target.value.trim()); if (c) pick(c); else upd({ courseName: e.target.value, courseId: undefined }); }} />
+        {focus && (hits.length > 0 || q.trim()) && <div className="cdrop" role="listbox">
+          {hits.map(({ c, km }) => <button key={c.id} role="option" aria-selected={c.id === r.courseId} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
+            <b>{c.name}</b><span className="small mute">{km != null ? `${km.toFixed(1)}km · ` : ''}{ninesOf(c).map((n) => n.name).join('·')}</span></button>)}
+          {q.trim() && !/^[ㄱ-ㅎ\s]+$/.test(q) && !state.courses.some((c) => c.name === q.trim()) && <button onMouseDown={(e) => e.preventDefault()} onClick={() => setFocus(false)}>
+            <b>+ "{q.trim()}" 새 골프장으로 입력</b><span className="small mute">홀 정보를 한 번 입력하면 저장돼요</span></button>}
+        </div>}
       </div>
-      {gps && <p className="small mute">{gps}</p>}
-      <h3>홀 정보 {r.courseId ? <span className="badge">저장된 골프장</span> : <span className="badge v-kr-unverified">기본 파72 배치 — 실제 코스와 다를 수 있음</span>}</h3>
-      <p className="small mute" style={{ margin: '0 0 6px' }}>홀을 누르면 파가 3 → 4 → 5 순서로 바뀝니다.</p>
-      {[holes.slice(0, 9), holes.slice(9)].filter((x) => x.length).map((half, hi) => (
-        <div key={hi} className="pargrid">
-          <span className="parlabel">{hi === 0 ? '전반' : '후반'}<b className="num">{half.reduce((s2, h) => s2 + h.par, 0)}</b></span>
+      {gps && <p className="small mute" style={{ margin: '6px 2px 0' }}>{gps}</p>}
+      {state.courses.length === 0 && <p className="small mute" style={{ margin: '6px 2px 0' }}>아직 저장된 골프장이 없어요. 전국 골프장 목록은 준비 중이며, 지금은 내가 입력한 골프장만 검색됩니다.</p>}
+
+      <h3 style={{ marginTop: 14 }}>코스 선택</h3>
+      {course && nines.length > 2 ? <div className="grid2">
+        {(['front', 'back'] as const).map((half) => <div key={half}><span className="small mute">{half === 'front' ? '전반' : '후반'}</span>
+          <div className="events">{nines.map((n) => <button key={n.name} className={`chip ${(half === 'front' ? front : back) === n.name ? 'on' : ''}`} onClick={() => setNine(half, n.name)}>{n.name}</button>)}</div></div>)}
+      </div> : <div className="grid2">
+        <label className="f">전반 코스 이름<input type="text" value={front} placeholder="예: 동, OUT" onChange={(e) => upd({ front: e.target.value || 'OUT' })} disabled={!!course} /></label>
+        <label className="f">후반 코스 이름<input type="text" value={back} placeholder="예: 서, IN" onChange={(e) => upd({ back: e.target.value || 'IN' })} disabled={!!course} /></label>
+      </div>}
+      {course && nines.length <= 2 && <p className="small mute">코스를 더 추가하려면(예: 27홀) 새 골프장 이름으로 저장하거나 코스 이름을 다르게 입력해 주세요.</p>}
+
+      <p className="small mute" style={{ margin: '10px 2px 6px' }}>
+        {course ? `내가 저장한 정보(${course.source}) — 바꾸면 라운딩 시작 때 함께 저장돼요.` : '새 골프장: 파·화이트 거리·OB를 한 번 입력하면 저장되어 다음부터 자동으로 나와요.'} 파 버튼을 누르면 3→4→5→6 순서로 바뀝니다.
+      </p>
+      {[0, 9].filter((st) => holes.length > st).map((st) => {
+        const half = holes.slice(st, st + 9);
+        const dist = half.reduce((s2, h) => s2 + (h.white ?? 0), 0);
+        return <div key={st} className="hlist">
+          <div className="hhead"><b>{st === 0 ? '전반' : '후반'} · {st === 0 ? front : back}</b><span className="small mute">파 {half.reduce((s2, h) => s2 + h.par, 0)}{dist ? ` · ${dist.toLocaleString()}m` : ''}</span></div>
+          <div className="hrow hcols small mute"><span>홀</span><span>파</span><span>화이트(m)</span><span>OB</span></div>
           {half.map((h) => {
             const i = holes.indexOf(h);
-            return <button key={h.number} className={`parbtn p${h.par}`} aria-label={`${h.number}번 홀 파 ${h.par}`}
-              onClick={() => setHoles(holes.map((x, j) => (j === i ? { ...x, par: x.par >= 5 ? 3 : x.par + 1 } : x)))}>
-              <small>{h.number}</small><b className="num">{h.par}</b></button>;
+            return <div key={h.number} className="hrow">
+              <span className="hn num">{h.number}</span>
+              <button className={`parbtn p${h.par}`} aria-label={`${h.number}번 홀 파 ${h.par}`} onClick={() => setHole(i, { par: nextPar(h.par) })}><b className="num">PAR {h.par}</b></button>
+              <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} aria-label={`${h.number}번 홀 화이트 거리`} placeholder="—" value={h.white ?? ''}
+                onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ''); setHole(i, { white: v ? Number(v) : null }); }} />
+              <span className="obs">
+                <button className={`ob ${h.obL ? 'on' : ''}`} aria-pressed={!!h.obL} aria-label={`${h.number}번 홀 왼쪽 OB`} onClick={() => setHole(i, { obL: !h.obL })}>좌</button>
+                <button className={`ob ${h.obR ? 'on' : ''}`} aria-pressed={!!h.obR} aria-label={`${h.number}번 홀 오른쪽 OB`} onClick={() => setHole(i, { obR: !h.obR })}>우</button>
+              </span>
+            </div>;
           })}
-        </div>
-      ))}
-      {useSI && <div className="scroll"><table className="t num">
-        <thead><tr><th>홀</th>{holes.map((h) => <th key={h.number}>{h.number}</th>)}</tr></thead>
-        <tbody>
-          <tr><td>SI</td>{holes.map((h, i) => <td key={h.number}><input aria-label={`${h.number}번 홀 핸디캡`} type="number" inputMode="numeric" style={{ minHeight: 40, width: 48, padding: 2 }} value={h.si ?? ''}
-            onChange={(e) => setHoles(holes.map((x, j) => (j === i ? { ...x, si: e.target.value === '' ? null : Number(e.target.value) } : x)))} /></td>)}</tr>
-        </tbody>
-      </table></div>}
-      <p className="small mute">합계 파 {holes.reduce((s, h) => s + h.par, 0)}. {useSI ? '' : `홀 핸디캡(SI) 미입력 시 네트 계산은 임시 배분(${FALLBACK_SI.slice(0, 4).join(',')}…)을 사용합니다.`}</p>
-      <div className="row">
-        <label className="check"><input type="checkbox" checked={useSI} onChange={(e) => setUseSI(e.target.checked)} /><span>홀 핸디캡(SI) 입력</span></label>
-        <button className="btn sm ghost" onClick={() => setHoles(defaultHoles(DEFAULT_PARS_72))}>기본값</button>
-        <button className="btn sm" disabled={!r.courseName.trim()} onClick={() => {
-          const id = r.courseId ?? uid('c');
-          dispatch({ t: 'upsertCourse', c: { id, name: r.courseName.trim(), region: '', holes: holes.map((h) => ({ ...h })), source: '사용자 입력', addedAt: Date.now() } });
-          upd({ courseId: id }); toast('골프장을 내 목록에 저장했습니다(사용자 입력 데이터)');
-        }}>이 골프장 저장</button>
-      </div>
+        </div>;
+      })}
     </div>
   );
 }
@@ -257,6 +316,7 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
 function GameStep({ r, upd, rebuild }: StepProps) {
   const { state } = useApp();
   const [mode, setMode] = useState<'quick' | 'ai' | 'custom'>('quick');
+  const [cat, setCat] = useState<string | null>(null);
   const [sit, setSit] = useState<Situation>({ relation: 'friends', competitive: 'mid', dinner: true, drinking: false });
   const recs = useMemo(() => recommend(r.data.players, sit), [r.data.players, sit]);
   const n = r.data.players.length;
@@ -269,22 +329,46 @@ function GameStep({ r, upd, rebuild }: StepProps) {
         <div className="row" role="tablist">
           {([['quick', '빠른 시작'], ['ai', 'AI 추천'], ['custom', '직접 설정']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} className={`chip ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{l}</button>)}
         </div>
-        {mode === 'quick' && <div className="list" style={{ marginTop: 10 }}>
-          {QUICK.filter((x) => x.ids.every((id) => GAMES_BY_ID[id].minPlayers <= n && GAMES_BY_ID[id].maxPlayers >= n)).map((x) => (
-            <button key={x.title} className="li" onClick={() => rebuild(x.ids)} aria-pressed={r.gameIds.join() === x.ids.join()}>
-              <span><b>{x.title}</b><br /><span className="small mute">{x.sub}</span></span>
-              {r.gameIds.join() === x.ids.join() ? <span className="badge v-official">선택됨</span> : <span className="small">선택</span>}
-            </button>
-          ))}
-          {state.customGames.map((g) => <button key={g.id} className="li" onClick={() => upd({ gameIds: g.baseGameIds, config: JSON.parse(JSON.stringify(g.config)) })}>
-            <span><b>{g.name}</b><br /><span className="small mute">내가 만든 게임 · {g.desc}</span></span><span className="small">선택</span></button>)}
+        {mode === 'quick' && <div style={{ marginTop: 10 }}>
+          <div className="qcats">
+            {QUICK_CATS.map((c) => {
+              const has = c.ids.some((id) => r.gameIds.includes(id));
+              return <button key={c.id} className={`qcat ${cat === c.id ? 'on' : ''} ${has ? 'has' : ''}`} aria-expanded={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
+                <span className="qi">{c.icon}</span><b>{c.title}</b><span className="small mute">{c.sub}</span>{has && <span className="qdot">선택됨</span>}</button>;
+            })}
+          </div>
+          {cat && (() => {
+            const c = QUICK_CATS.find((x) => x.id === cat)!;
+            const list = c.ids.map((id) => GAMES_BY_ID[id]).filter((g) => g && g.implementation === 'engine' && g.minPlayers <= n && g.maxPlayers >= n);
+            const main = r.gameIds.filter((id) => !QUICK_CATS.find((x) => x.addon)!.ids.includes(id));
+            return <div className="list qsub">
+              <p className="small mute" style={{ margin: 0 }}>{c.addon ? '여러 개 고를 수 있어요. 다시 누르면 빠집니다.' : '하나를 고르면 아래에서 GOLD·규칙 옵션을 조정할 수 있어요.'}</p>
+              {list.length === 0 && <p className="small mute">지금 인원({n}명)으로 할 수 있는 게임이 없어요.</p>}
+              {list.map((g) => {
+                const on = r.gameIds.includes(g.id);
+                return <button key={g.id} className={`li ${on ? 'sel' : ''}`} aria-pressed={on} onClick={() => {
+                  if (c.addon) rebuild(on ? r.gameIds.filter((x) => x !== g.id) : [...(main.length ? r.gameIds : ['skins']), g.id]);
+                  else { rebuild([g.id, ...r.gameIds.filter((id) => QUICK_CATS.find((x) => x.addon)!.ids.includes(id))]); setTimeout(() => document.getElementById('game-options')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
+                }}>
+                  <span><b>{cleanName(g.nameKo)}</b><br /><span className="small mute clamp2">{g.holeFormula || g.roundFormula}</span></span>
+                  {on ? <span className="badge v-official">{c.addon ? '추가됨' : '선택됨'}</span> : <span className="small">{c.addon ? '+ 추가' : '선택'}</span>}
+                </button>;
+              })}
+            </div>;
+          })()}
+          {state.customGames.length > 0 && <div className="list" style={{ marginTop: 10 }}>
+            {state.customGames.map((g) => <button key={g.id} className="li" onClick={() => upd({ gameIds: g.baseGameIds, config: JSON.parse(JSON.stringify(g.config)) })}>
+              <span><b>{g.name}</b><br /><span className="small mute">내가 만든 게임 · {g.desc}</span></span><span className="small">선택</span></button>)}
+          </div>}
         </div>}
         {mode === 'ai' && <div style={{ marginTop: 10 }}>
-          <div className="grid2">
-            <label className="f">모임 성격<select value={sit.relation} onChange={(e) => setSit({ ...sit, relation: e.target.value as Relation })}>
-              {[['friends', '친구'], ['colleagues', '회사 동료'], ['business', '거래처 접대'], ['firstMeet', '첫 만남'], ['club', '골프 동호회'], ['couples', '부부 동반'], ['family', '가족']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select></label>
-            <label className="f">승부 성향<select value={sit.competitive} onChange={(e) => setSit({ ...sit, competitive: e.target.value as Situation['competitive'] })}><option value="low">명랑골프</option><option value="mid">보통</option><option value="high">진검승부</option></select></label>
+          <span className="small mute">오늘 모임은?</span>
+          <div className="rel">
+            {RELATIONS.map(([v, l, d]) => <button key={v} className={`relbtn ${sit.relation === v ? 'on' : ''}`} aria-pressed={sit.relation === v} onClick={() => setSit({ ...sit, relation: v })}><b>{l}</b><span>{d}</span></button>)}
+          </div>
+          <span className="small mute">승부 온도</span>
+          <div className="events" style={{ marginBottom: 6 }}>
+            {COMPETE.map(([v, l]) => <button key={v} className={`chip ${sit.competitive === v ? 'on' : ''}`} onClick={() => setSit({ ...sit, competitive: v })}>{l}</button>)}
           </div>
           <label className="check"><input type="checkbox" checked={sit.drinking} onChange={(e) => setSit({ ...sit, drinking: e.target.checked })} /><span>라운딩 후 음주 예정</span></label>
           <p className="small mute">규칙 기반 추천 엔진(외부 AI 미사용). 점수는 아래 공식으로만 계산되며 게임 GOLD에는 관여하지 않습니다.</p>
@@ -320,7 +404,7 @@ function GameStep({ r, upd, rebuild }: StepProps) {
           </div>
         </div>}
       </div>
-      <div className="card">
+      <div className="card" id="game-options">
         <h2>{r.config.name}</h2>
         <ConfigEditor config={r.config} players={r.data.players} holes={r.data.holes} seed={r.data.seed} onChange={(c) => upd({ config: c })} />
       </div>
@@ -339,12 +423,56 @@ function GameStep({ r, upd, rebuild }: StepProps) {
   );
 }
 
+function MulliganBox({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void }) {
+  const ps = r.data.players;
+  const m = r.rules.mulligan ?? defaultMulligan(ps.map((p) => p.id), r.rules.choices.mulligan === 'none' ? 0 : 1, r.rules.choices.mulligan === 'none' ? 0 : 1);
+  const set = (next: typeof m) => upd({ rules: { ...r.rules, mulligan: next, choices: { ...r.rules.choices, mulligan: mulliganChoice(next) }, presetId: 'custom', agreedBy: [] } });
+  const bump = (half: 'front' | 'back', pid: string, d: number) => set({ ...m, [half]: { ...m[half], [pid]: Math.max(0, Math.min(9, (m[half][pid] ?? 0) + d)) } });
+  const all = (f: number, b: number) => set({ ...m, front: Object.fromEntries(ps.map((p) => [p.id, f])), back: Object.fromEntries(ps.map((p) => [p.id, b])) });
+  return (
+    <div className="card">
+      <h2>🏌️ 멀리건</h2>
+      <div className="events" style={{ marginBottom: 8 }}>
+        <button className="chip" onClick={() => all(0, 0)}>모두 없음</button>
+        <button className="chip" onClick={() => all(1, 1)}>모두 전·후반 1개</button>
+        <button className="chip" onClick={() => all(2, 2)}>모두 전·후반 2개</button>
+      </div>
+      <div className="mtable">
+        <div className="mrow small mute"><span>참가자</span><span>전반</span><span>후반</span></div>
+        {ps.map((p, i) => (
+          <div key={p.id} className="mrow" style={{ ['--pc' as string]: playerColor(i) }}>
+            <span className="mname"><i className="pdot" style={{ background: playerColor(i) }} />{p.name}</span>
+            {(['front', 'back'] as const).map((half) => <span key={half} className="mstep">
+              <button aria-label={`${p.name} ${half === 'front' ? '전반' : '후반'} 멀리건 빼기`} onClick={() => bump(half, p.id, -1)}>−</button>
+              <b className="num">{m[half][p.id] ?? 0}</b>
+              <button aria-label={`${p.name} ${half === 'front' ? '전반' : '후반'} 멀리건 더하기`} onClick={() => bump(half, p.id, 1)}>+</button>
+            </span>)}
+          </div>
+        ))}
+      </div>
+      <button className={`togglecard ${m.firstHoleFree ? 'on' : ''}`} aria-pressed={m.firstHoleFree} onClick={() => set({ ...m, firstHoleFree: !m.firstHoleFree })}>
+        <span className="tk">{m.firstHoleFree ? '✓' : ''}</span>
+        <span><b>첫 홀은 멀리건 프리패스</b><br /><span className="small mute">몸 덜 풀린 1번 홀, 멀리건을 써도 개수에서 빠지지 않아요</span></span>
+      </button>
+      <div className="special">
+        <div className="row between"><b>💸 특별 멀리건</b><span className="small mute">규정 멀리건을 다 쓴 뒤, GOLD를 내고 한 번 더!</span></div>
+        <div className="events" style={{ marginTop: 6 }}>
+          {[0, 5, 10, 20, 30, 50].map((v) => <button key={v} className={`chip ${m.specialPrice === v ? 'on' : ''}`} onClick={() => set({ ...m, specialPrice: v })}>{v ? `${v}G` : '안 팔아요'}</button>)}
+        </div>
+        <p className="small mute" style={{ margin: '6px 0 0' }}>{m.specialPrice ? `특별 멀리건 1번에 ${m.specialPrice}G — 낸 GOLD는 공동 풀로 들어가요. "실력은 GOLD로 산다"` : '오늘은 규정 멀리건만. 자비는 없다.'} (GOLD는 게임 점수일 뿐, 현금과 무관)</p>
+      </div>
+    </div>
+  );
+}
+
 function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const setChoices = (choices: Record<string, string>, presetId = 'custom') => upd({ rules: { ...r.rules, presetId, choices, version: r.rules.version + 1, agreedBy: [], history: [...r.rules.history, { at: Date.now(), presetId, version: r.rules.version + 1 }] } });
+  const setChoices = (choices: Record<string, string>, presetId = 'custom') => upd({ rules: { ...r.rules, presetId, choices,
+    ...(presetId !== 'custom' ? { mulligan: defaultMulligan(r.data.players.map((p) => p.id), choices.mulligan === 'none' ? 0 : 1, choices.mulligan === 'half' ? 1 : 0) } : {}), version: r.rules.version + 1, agreedBy: [], history: [...r.rules.history, { at: Date.now(), presetId, version: r.rules.version + 1 }] } });
   const official = isOfficialRecord(r.rules.choices);
   return (
     <>
+      <MulliganBox r={r} upd={upd} />
       <div className="card">
         <h2>오늘의 골프 룰 계약서</h2>
         <div className="events">
@@ -353,7 +481,7 @@ function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) =>
         </div>
         <p className="small mute">{RULE_PRESETS.find((p) => p.id === r.rules.presetId)?.desc ?? '항목을 직접 조정했습니다.'} · 기록 분류: <b>{official ? '공식 규칙 기반 기록' : '친목 특례 적용 기록'}</b> · 룰 버전 v{r.rules.version}</p>
         <div className="list">
-          {RULE_ITEMS.map((it) => {
+          {RULE_ITEMS.filter((it) => it.id !== 'mulligan').map((it) => {
             const cur = it.options.find((o) => o.id === r.rules.choices[it.id]) ?? it.options[0];
             return (
               <div key={it.id} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8 }}>
@@ -365,7 +493,7 @@ function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) =>
                   <p style={{ margin: '0 0 6px' }}><b>공식 규칙:</b> {it.official}</p>
                   {it.exception && <p style={{ margin: '0 0 6px' }}><b>예외·주의:</b> {it.exception}</p>}
                   {it.example && <p style={{ margin: '0 0 6px' }}><b>판정 예시:</b> {it.example}</p>}
-                  <div className="events">{it.options.map((o) => <button key={o.id} className={`chip ${cur.id === o.id ? 'on' : ''}`} onClick={() => setChoices({ ...r.rules.choices, [it.id]: o.id })}>{o.label}</button>)}</div>
+                  <div className="events">{it.options.filter((o) => !o.hidden || o.id === cur.id).map((o) => <button key={o.id} className={`chip ${cur.id === o.id ? 'on' : ''}`} onClick={() => setChoices({ ...r.rules.choices, [it.id]: o.id })}>{o.label}</button>)}</div>
                 </div>}
               </div>
             );

@@ -106,3 +106,63 @@ describe('최근 3경기 스코어', () => {
     expect(PLAYER_COLORS).toEqual(['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55']);
   });
 });
+
+import { chosung, matchName, distanceKm, nearest, ninesOf, composeHoles, mergeNines, nextPar } from '../src/lib/courses';
+import { mulliganStatus, defaultMulligan, mulliganChoice } from '../src/lib/mulligan';
+import { giveUpStrokes, RULE_ITEMS as RI2, isOfficialRecord as isOff2 } from '../src/lib/rules';
+describe('골프장 검색·위치·코스', () => {
+  it('초성 검색', () => {
+    expect(chosung('스카이72')).toBe('ㅅㅋㅇ72');
+    expect(matchName('ㅅㅋㅇ', '스카이72')).toBe(true);
+    expect(matchName('ㄹㄷ', '레이크사이드')).toBe(false);
+    expect(matchName('ㄹㅇㅋ', '레이크사이드')).toBe(true);
+    expect(matchName('레이크', '레이크사이드')).toBe(true);
+    expect(matchName('레ㅇ', '레이크사이드')).toBe(true);
+    expect(matchName('', '아무거나')).toBe(true);
+  });
+  it('거리와 가장 가까운 골프장(5km 안)', () => {
+    const seoul = { lat: 37.5665, lng: 126.978 }, busan = { lat: 35.1796, lng: 129.0756 };
+    const d = distanceKm(seoul, busan); expect(d).toBeGreaterThan(320); expect(d).toBeLessThan(330);
+    const list = [{ name: 'A', lat: 37.57, lng: 126.98 }, { name: 'B', lat: 37.60, lng: 126.98 }, { name: 'C' }];
+    expect(nearest(seoul, list)?.item.name).toBe('A');
+    expect(nearest(busan, list)).toBeNull();
+  });
+  it('코스(9홀) 조합과 되돌려 저장, 예전 18홀 기록 변환', () => {
+    const mk = (pars: number[]) => pars.map((par, i) => ({ number: i + 1, par, si: null }));
+    const old = { holes: mk([4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5]) };
+    const n = ninesOf(old); expect(n.map((x) => x.name)).toEqual(['OUT', 'IN']); expect(n[1].holes[0].number).toBe(1);
+    const nines = [{ name: '동', holes: mk([4, 4, 4, 4, 4, 4, 4, 4, 4]) }, { name: '서', holes: mk([3, 3, 3, 3, 3, 3, 3, 3, 3]) }, { name: '남', holes: mk([5, 5, 5, 5, 5, 5, 5, 5, 5]) }];
+    const r = composeHoles(nines, '남', '서');
+    expect(r.length).toBe(18); expect(r[0].par).toBe(5); expect(r[9].number).toBe(10); expect(r[9].par).toBe(3);
+    r[0] = { ...r[0], par: 4, white: 350, obL: true };
+    const m = mergeNines(nines, r, '남', '서');
+    expect(m.find((x) => x.name === '남')!.holes[0]).toMatchObject({ number: 1, par: 4, white: 350, obL: true });
+    expect(m.find((x) => x.name === '동')!.holes[0].par).toBe(4);
+    expect([3, 4, 5, 6].map(nextPar)).toEqual([4, 5, 6, 3]);
+  });
+});
+describe('멀리건·홀 포기·새 룰', () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, si: null }));
+  it('전반·후반 개수와 첫 홀 자유', () => {
+    const cfg = { ...defaultMulligan(['a', 'b'], 2, 1), firstHoleFree: true };
+    const inputs = { 1: { scores: { a: { strokes: 4, events: { MULLIGAN: 3 } } } }, 2: { scores: { a: { strokes: 4, events: { MULLIGAN: 1 } } } } };
+    expect(mulliganStatus(cfg, 'a', 1, holes, inputs)).toMatchObject({ free: true, left: 1 });
+    expect(mulliganStatus(cfg, 'a', 5, holes, inputs)).toMatchObject({ allowed: 2, used: 1, left: 1, half: '전반' });
+    expect(mulliganStatus(cfg, 'a', 12, holes, inputs)).toMatchObject({ allowed: 1, used: 0, left: 1, half: '후반' });
+    expect(mulliganChoice(defaultMulligan(['a'], 0, 0))).toBe('none');
+    expect(mulliganChoice(cfg)).toBe('perPlayer');
+  });
+  it('홀 포기 점수', () => {
+    expect(giveUpStrokes('doublePar', 4, [5, 6])).toBe(8);
+    expect(giveUpStrokes('last', 4, [5, 7, 4])).toBe(7);
+    expect(giveUpStrokes('lastPlus1', 3, [5, 4])).toBe(6);
+    expect(giveUpStrokes('official', 4, [5])).toBeNull();
+  });
+  it('낙엽 항목 삭제, 새 항목도 공식 선택지가 있어 공식 기록 판정 가능', () => {
+    expect(RI2.some((r) => r.id === 'leaves')).toBe(false);
+    for (const id of ['concedeStyle', 'concedeBy', 'giveUp']) expect(RI2.find((r) => r.id === id)!.options.some((o) => o.official)).toBe(true);
+    const off = Object.fromEntries(RI2.map((r) => [r.id, r.options.find((o) => o.official)!.id]));
+    expect(isOff2(off)).toBe(true);
+    expect(isOff2({ ...off, cartPath: 'in1' })).toBe(false);
+  });
+});

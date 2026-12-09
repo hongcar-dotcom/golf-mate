@@ -178,3 +178,49 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .agreebtn.on { background: color-mix(in srgb, var(--pc) 12%, var(--card)); border-color: var(--pc) } .agreebtn.on .ck { background: var(--pc) }
 /* 스코어 입력 — 참가자 색 */
 .prow { box-shadow: inset 0 4px 0 var(--pc, transparent) }
+/* 골프장 검색 */
+.csearch { position: relative }
+.cdrop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 8; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px #0002; overflow: hidden }
+.cdrop button { display: grid; width: 100%; text-align: left; gap: 2px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font-size: 16px; cursor: pointer }
+.cdrop button:last-child { border-bottom: 0 } .cdrop button:active { background: var(--soft) }
+/* 홀 정보 목록 */
+.hlist { border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-bottom: 10px }
+.hhead { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 2px 6px }
+.hrow { display: grid; grid-template-columns: 28px 78px minmax(0, 1fr) 96px; gap: 6px; align-items: center; padding: 3px 0 }
+.hrow.hcols { padding: 0 0 2px } .hrow .hn { text-align: center; font-weight: 800; color: var(--mute) }
+.hrow .parbtn { min-height: 40px; border-radius: 10px } .hrow .parbtn b { font-size: 14px }
+.parbtn.p6 { background: color-mix(in srgb, #8a5cd1 12%, var(--card)); border-color: color-mix(in srgb, #8a5cd1 40%, var(--line)) }
+.hrow input { min-height: 40px; height: 40px; text-align: center; font-size: 16px; font-weight: 700; padding: 0 4px }
+.obs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
+.ob { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--mute); font-size: 13px; font-weight: 700; cursor: pointer }
+.ob.on { background: #d9484f; border-color: #d9484f; color: #fff }
+/* 멀리건 */
+.mtable { display: grid; gap: 4px }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) 118px 118px; gap: 6px; align-items: center; padding: 4px 0 }
+.mname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mstep { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; text-align: center }
+.mstep button { height: 40px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--pc, var(--green)) 13%, var(--card)); color: var(--pc, var(--green)); font-size: 22px; font-weight: 800; cursor: pointer }
+.mstep b { font-size: 20px }
+.togglecard { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; margin-top: 10px; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 15px }
+.togglecard .tk { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--green); display: grid; place-items: center; color: #fff; font-weight: 800 }
+.togglecard.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 7%, var(--card)) } .togglecard.on .tk { background: var(--green) }
+.special { margin-top: 10px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 16%, var(--card)); border: 1px dashed var(--gold) }
+/* 빠른 시작 카테고리 */
+.qcats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px }
+.qcat { position: relative; display: grid; gap: 2px; text-align: left; padding: 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 16px; min-height: 104px; align-content: start }
+.qcat .qi { font-size: 24px } .qcat.on { border-color: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent) }
+.qcat.has { background: color-mix(in srgb, var(--gold) 12%, var(--card)) }
+.qcat .qdot { position: absolute; top: 10px; right: 10px; font-size: 11px; font-weight: 700; color: var(--green) }
+.qsub { margin-top: 10px; padding: 10px; border-radius: 14px; background: var(--soft) }
+.li.sel { border-color: var(--green); background: color-mix(in srgb, var(--green) 7%, var(--card)) }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+/* 모임 성격 */
+.rel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin: 4px 0 10px }
+.relbtn { display: grid; gap: 2px; text-align: left; padding: 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 15px }
+.relbtn span { font-size: 12px; color: var(--mute) } .relbtn.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, var(--card)) }
+/* 스코어 화면 멀리건·포기 */
+.playx { display: flex; gap: 6px; flex-wrap: wrap }
+.mbtn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--pc, var(--green)) 45%, var(--line)); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer }
+.mbtn.on { background: color-mix(in srgb, var(--pc, var(--green)) 14%, var(--card)) } .mbtn:disabled { opacity: .45 }
+.mbtn.give { border-color: var(--line); color: var(--mute) }
+.mundo { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 18px; cursor: pointer; color: var(--ink) }

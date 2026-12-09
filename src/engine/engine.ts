@@ -753,7 +753,7 @@ export function metricName(m: string) {
 
 export const EVENT_LABELS: Record<string, string> = {
   OB: 'OB', BUNKER: '벙커', HAZARD: '해저드', TREE: '나무', CARTPATH: '카트도로', PRACTICE_SWING: '연습스윙', ENGLISH: '영어 사용',
-  WHIFF: '헛스윙', MULLIGAN: '멀리건', LOST_BALL: '분실구', UNPLAYABLE: '언플레이어블', BUNKER_FAIL: '벙커 탈출 실패', BUNKER_TWICE: '연속 벙커',
+  WHIFF: '헛스윙', MULLIGAN: '멀리건', SPECIAL_MULLIGAN: '특별 멀리건', LOST_BALL: '분실구', UNPLAYABLE: '언플레이어블', BUNKER_FAIL: '벙커 탈출 실패', BUNKER_TWICE: '연속 벙커',
   FAT: '뒤땅', TOP: '토핑', GREEN_OVER: '그린 오버', MISSION_FAIL: '미션 실패', SLOW_PLAY: '경기 지연', NEAREST: '니어리스트', LONGEST: '롱기스트',
   STRAIGHT: '스트레이트', CHIP_IN: '칩인', SAND_SAVE: '샌드세이브', GIR: '그린 적중', FIR: '페어웨이 적중', BINGO: '빙고', BANGO: '뱅고', BONGO: '봉고',
   MISSION_OK: '미션 성공', CUSTOM: '사용자 이벤트',

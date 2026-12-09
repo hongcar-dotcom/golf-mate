@@ -19,6 +19,11 @@ export interface HoleInfo {
   par: number; // 3,4,5 (6 허용)
   /** 홀 핸디캡(스트로크 인덱스). 실제 코스 데이터가 없으면 null */
   si: number | null;
+  /** 화이트 티 기준 거리(m) — 사용자 입력값. 엔진 계산에는 쓰지 않음 */
+  white?: number | null;
+  /** 좌·우 OB 구역 여부 — 사용자 입력값(표시용) */
+  obL?: boolean;
+  obR?: boolean;
 }
 
 /** 사용자가 직접 기록하는 이벤트(스코어만으로 알 수 없는 것). 엔진은 절대 추측하지 않음 */
@@ -27,7 +32,9 @@ export type ManualEvent =
   | 'PRACTICE_SWING' | 'ENGLISH' | 'WHIFF' | 'MULLIGAN' | 'LOST_BALL' | 'UNPLAYABLE'
   | 'BUNKER_FAIL' | 'BUNKER_TWICE' | 'FAT' | 'TOP' | 'GREEN_OVER' | 'MISSION_FAIL' | 'SLOW_PLAY'
   | 'NEAREST' | 'LONGEST' | 'STRAIGHT' | 'CHIP_IN' | 'SAND_SAVE' | 'GIR' | 'FIR'
-  | 'BINGO' | 'BANGO' | 'BONGO' | 'MISSION_OK' | 'CUSTOM';
+  | 'BINGO' | 'BANGO' | 'BONGO' | 'MISSION_OK' | 'CUSTOM'
+  /** 규정 개수를 넘겨 GOLD를 내고 쓰는 특별 멀리건(가상 점수, 현금 아님) */
+  | 'SPECIAL_MULLIGAN';
 
 /** 스코어(타수·퍼트)에서 자동 도출되는 이벤트 */
 export type DerivedEvent =

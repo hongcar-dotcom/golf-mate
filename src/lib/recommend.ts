@@ -3,7 +3,7 @@
 import type { Player } from '../engine/types';
 import { GAMES_BY_ID } from '../engine/catalog';
 
-export type Relation = 'friends' | 'colleagues' | 'business' | 'firstMeet' | 'club' | 'couples' | 'family';
+export type Relation = 'friends' | 'colleagues' | 'business' | 'firstMeet' | 'club' | 'couples' | 'family' | 'some' | 'date';
 export interface Situation { relation: Relation; competitive: 'low' | 'mid' | 'high'; dinner: boolean; drinking: boolean }
 
 export interface Recommendation {
@@ -39,7 +39,7 @@ export function recommend(players: Player[], sit: Situation): Recommendation[] {
   // 공정성 휴리스틱: 100 − 실력차×가중치(네트면 0.4, 그로스면 2.5) − 무작위성 보정
   const fairness = (net: boolean, rotate: boolean) => Math.max(10, Math.round(100 - spread * (net ? 0.4 : 2.5) + (rotate ? 5 : 0)));
   const beginner = (protect: boolean, ids: string[]) => Math.max(10, Math.min(100, Math.round(70 + (protect ? 20 : 0) - (complexityOf(ids) - 1) * 10 - (spread > 10 && !protect ? 10 : 0))));
-  const nineteenType = sit.relation === 'business' ? '프라이빗 룸 한정식·한우(조용한 대화)' : sit.relation === 'couples' || sit.relation === 'family' ? '부부동반 친목: 브런치·한정식' : sit.drinking ? '단체석 고깃집 + 대리운전 연계' : '귀갓길 국밥·해장국';
+  const nineteenType = sit.relation === 'business' ? '프라이빗 룸 한정식·한우(조용한 대화)' : sit.relation === 'some' || sit.relation === 'date' ? '분위기 좋은 와인바·파스타(음주 시 대리운전)' : sit.relation === 'couples' || sit.relation === 'family' ? '부부동반 친목: 브런치·한정식' : sit.drinking ? '단체석 고깃집 + 대리운전 연계' : '귀갓길 국밥·해장국';
 
   const fairIds = four ? (spread >= 10 ? ['team_hc'] : ['rot3']) : ['skins_hc'];
   const funIds = four ? (polite ? ['ppopgi', 'nearest'] : ['rot3', 'cards5', 'nearest']) : polite ? ['skins', 'nearest'] : ['skins', 'oppa33h', 'nearest'];
@@ -61,7 +61,7 @@ export function recommend(players: Player[], sit: Situation): Recommendation[] {
     { kind: 'comfy', title: '가장 편안한 게임', gameIds: comfyIds,
       reason: ['핸디캡 스킨스 + 동점 공동 시상으로 잃을 부담 최소', '0G 보호·홀당 3G·라운드 30G 상한', '어니스트 존으로 자기 실력 예측 대결'],
       team: '개인전', handicap: '홀 SI 기준 네트', startGold: 100, penalty: '없음', bonus: '바운스 백 +5G, 파 +1G',
-      rulePreset: sit.relation === 'couples' || sit.relation === 'family' ? 'couple' : polite ? 'business' : 'fun',
+      rulePreset: sit.relation === 'couples' || sit.relation === 'family' || sit.relation === 'some' || sit.relation === 'date' ? 'couple' : polite ? 'business' : 'fun',
       complexity: complexityOf(comfyIds), fairness: fairness(true, false), beginnerFit: beginner(true, comfyIds), nineteen: nineteenType,
       formula: `공정성 = 100 − 실력차(${spread})×0.4(네트), 초보 적합도 +20(보호 모드)` },
   ];

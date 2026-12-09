@@ -3,7 +3,10 @@ import type { GameConfig, Player, RoundData, HoleInfo, HoleScore } from '../engi
 import type { ExpenseItem } from '../engine/expenses';
 import type { AuditEntry } from '../engine/sync';
 
-export interface RuleAgreement { presetId: string; choices: Record<string, string>; version: number; agreedBy: string[]; agreedAt: number | null; history: { at: number; presetId: string; version: number }[]; official: boolean }
+/** 멀리건: 참가자별 전·후반 개수, 첫 홀 자유, 특별 멀리건 GOLD 가격 */
+export type { MulliganCfg } from '../lib/mulligan';
+import type { MulliganCfg } from '../lib/mulligan';
+export interface RuleAgreement { mulligan?: MulliganCfg; presetId: string; choices: Record<string, string>; version: number; agreedBy: string[]; agreedAt: number | null; history: { at: number; presetId: string; version: number }[]; official: boolean }
 
 export interface SavedRound {
   id: string;
@@ -11,6 +14,8 @@ export interface SavedRound {
   startedAt: number | null;
   courseName: string;
   courseId?: string;
+  /** 선택한 전반·후반 코스 이름, 골프장 위치(자동 저장용) */
+  front?: string; back?: string; courseLoc?: { lat: number; lng: number } | null;
   mode: 'field' | 'screen';
   data: RoundData;
   config: GameConfig;
@@ -26,7 +31,9 @@ export interface SavedRound {
   consentGender: boolean;
 }
 
-export interface Course { id: string; name: string; region: string; holes: HoleInfo[]; source: string; addedAt: number }
+export interface Course { id: string; name: string; region: string; holes: HoleInfo[]; source: string; addedAt: number;
+  /** 저장 당시 휴대폰 위치(가까운 골프장 자동 선택용) */ lat?: number | null; lng?: number | null;
+  /** 9홀 코스들(예: 동·서·남). 없으면 holes를 OUT/IN으로 사용 */ nines?: { name: string; holes: HoleInfo[] }[] }
 export interface Group { id: string; name: string; memberIds: string[]; defaultGames: string[]; rulePreset: string; regular19: string[]; note: string }
 export interface CustomGame { id: string; name: string; desc: string; config: GameConfig; baseGameIds: string[]; createdAt: number }
 

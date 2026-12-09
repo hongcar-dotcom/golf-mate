@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { compute } from '../src/engine/engine';
-import { baseConfig, defaultHoles, slot, validateConfig, penaltyRange, simulate, pickHiddenHoles } from '../src/engine/composer';
+import { baseConfig, defaultHoles, slot, validateConfig, penaltyRange, simulate, pickHiddenHoles, specialMulliganSlot } from '../src/engine/composer';
 import { GAMES, GAMES_BY_ID, composeGames } from '../src/engine/catalog';
 import { partnerMatrix } from '../src/engine/teams';
 import { peoriaHandicap, vegasNumber, strokesReceived } from '../src/engine/scoring';
@@ -380,5 +380,22 @@ describe('공동 비용 분담 · 동기화', () => {
     expect(merged['1:A'].value.strokes).toBe(5);
     expect(merged['1:B'].value.strokes).toBe(3);
     expect(conflicts.length).toBe(1);
+  });
+});
+
+describe('특별 멀리건(GOLD)', () => {
+  it('쓴 횟수 × 가격만큼 공동 풀로, 합계 보존', () => {
+    const c = cfg([specialMulliganSlot(10)], { poolLeftover: 'burn' });
+    const r = mkRound({}, { upto: 3, events: { 2: { A: { SPECIAL_MULLIGAN: 2 } }, 3: { B: { SPECIAL_MULLIGAN: 1 } } } });
+    const res = compute(c, r);
+    conservation(res);
+    expect(res.balances.A).toBe(100 - 20);
+    expect(res.balances.B).toBe(100 - 10);
+    expect(res.balances.C).toBe(100);
+  });
+  it('일반 멀리건 기록은 특별 멀리건 요금과 무관', () => {
+    const res = compute(cfg([specialMulliganSlot(10)]), mkRound({}, { upto: 2, events: { 1: { A: { MULLIGAN: 2 } } } }));
+    conservation(res);
+    expect(res.balances.A).toBe(res.balances.B);
   });
 });

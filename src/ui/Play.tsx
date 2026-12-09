@@ -1,4 +1,6 @@
 import { playerColor } from './rounds';
+import { mulliganStatus } from '../lib/mulligan';
+import { giveUpStrokes } from '../lib/rules';
 import { useMemo, useState } from 'react';
 import { useApp, G, signed, playerName, ranking } from './common';
 import type { SavedRound } from './store';
@@ -52,7 +54,9 @@ export default function Play({ round: r }: { round: SavedRound }) {
   const teams = preview.teamsByHole[h];
   const manual = r.config.slots.some((s) => s.comp.kind === 'teamMatch' && s.comp.team.scheme === 'manual');
   const wolfSlot = r.config.slots.find((s) => s.comp.kind === 'lone' && s.comp.wolf);
-  const events = manualEventsFor(r);
+  const events = manualEventsFor(r).filter((c) => c !== 'SPECIAL_MULLIGAN' && !(r.rules.mulligan && c === 'MULLIGAN'));
+  const mul = r.rules.mulligan && (Object.values(r.rules.mulligan.front).some((x) => x > 0) || Object.values(r.rules.mulligan.back).some((x) => x > 0) || r.rules.mulligan.firstHoleFree || r.rules.mulligan.specialPrice > 0) ? r.rules.mulligan : null;
+  const giveUp = ['last', 'lastPlus1', 'doublePar'].includes(r.rules.choices.giveUp) ? r.rules.choices.giveUp : null;
   const putts = needsPutts(r) || r.trackPutts;
   const saved = (pid: string): HoleScore | undefined => input?.scores[pid];
   const val = (pid: string) => saved(pid)?.strokes ?? hole.par;
@@ -91,7 +95,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
     <>
       <div className="holebar">
         <button aria-label="이전 홀" disabled={hIdx === 0} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx - 1].number } })}>‹</button>
-        <div className="h"><b className="num">{h}번 홀</b><span>PAR {hole.par}{hole.si ? ` · HDCP ${hole.si}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
+        <div className="h"><b className="num">{h}번 홀</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
         <button aria-label="다음 홀" disabled={hIdx === holes.length - 1 || !holeDone} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx + 1].number } })}>›</button>
       </div>
       <div className="status num" aria-live="polite">
@@ -151,6 +155,27 @@ export default function Play({ round: r }: { round: SavedRound }) {
                     return <button key={code} className={`chip ${PEN_CODES.has(code) ? 'pen' : 'bon'} ${n ? 'on' : ''}`} aria-pressed={n > 0}
                       onClick={() => setScore(p.id, { ...s, events: { ...s.events, [code]: n >= 2 ? 0 : n + 1 } })}>{eventLabel(code)}{n > 1 ? <span className="cnt">×{n}</span> : null}</button>;
                   })}
+                </div>}
+                {(mul || giveUp) && <div className="playx">
+                  {mul && (() => {
+                    const st = mulliganStatus(mul, p.id, h, holes, r.data.inputs);
+                    const used = s.events?.MULLIGAN ?? 0, sp = s.events?.SPECIAL_MULLIGAN ?? 0;
+                    const canSpecial = !st.free && st.left === 0 && mul.specialPrice > 0;
+                    return <>
+                      <button className={`mbtn ${used || sp ? 'on' : ''}`} disabled={!st.free && st.left === 0 && !canSpecial} onClick={() => {
+                        if (st.free || st.left > 0) setScore(p.id, { ...s, events: { ...s.events, MULLIGAN: used + 1 } });
+                        else if (canSpecial) { setScore(p.id, { ...s, events: { ...s.events, SPECIAL_MULLIGAN: sp + 1 } }); toast(`${p.name} 특별 멀리건 −${mul.specialPrice}G`); }
+                      }}>{st.free ? '멀리건 (첫 홀 프리)' : st.left > 0 ? `멀리건 · ${st.half} ${st.left}개 남음` : canSpecial ? `💸 특별 멀리건 ${mul.specialPrice}G` : `${st.half} 멀리건 소진`}
+                        {used + sp > 0 && <span className="cnt"> ×{used + sp}</span>}</button>
+                      {used + sp > 0 && <button className="mundo" aria-label={`${p.name} 멀리건 취소`} onClick={() => setScore(p.id, { ...s, events: { ...s.events, ...(sp ? { SPECIAL_MULLIGAN: sp - 1 } : { MULLIGAN: used - 1 }) } })}>↺</button>}
+                    </>;
+                  })()}
+                  {giveUp && <button className="mbtn give" onClick={() => {
+                    const others = active.filter((x) => x.id !== p.id).map((x) => val(x.id));
+                    const v = giveUpStrokes(giveUp, hole.par, others)!;
+                    setScore(p.id, { ...s, strokes: Math.min(20, v) });
+                    toast(`${p.name} 홀 포기 → ${v}타 (${giveUp === 'doublePar' ? '양파' : giveUp === 'last' ? '꼴찌 점수' : '꼴찌 +1'}). 다른 분 점수를 먼저 넣고 누르세요`);
+                  }}>🏳️ 홀 포기</button>}
                 </div>}
                 <div className="row between small mute">
                   <span>오늘 {res.totals[p.id]?.gross ?? 0}타 / {res.totals[p.id]?.holes ?? 0}홀</span>

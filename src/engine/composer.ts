@@ -121,6 +121,12 @@ export function slot(gameId: string, label: string, comp: Component, role: 'main
   return { uid: `${gameId}-${uidCounter.toString(36)}`, role, gameId, label, comp };
 }
 
+/** 특별 멀리건: 규정 멀리건을 다 쓴 뒤 GOLD를 내고 쓰는 멀리건. 낸 GOLD는 공동 풀로 */
+export function specialMulliganSlot(price: number): ComponentSlot {
+  return slot('special_mulligan', `특별 멀리건 ${price}G`, { kind: 'penalty', preset: 'specialMulligan', items: [{ code: 'SPECIAL_MULLIGAN', value: price }],
+    perHoleFirstOnly: false, countRepeats: true, mostSevereOnly: false, destination: 'pool', target: { type: 'all' } });
+}
+
 export function baseConfig(partial: Partial<GameConfig> = {}): GameConfig {
   return {
     name: '오늘의 게임', ruleVersion: '2.0.0', startGold: 100, poolFunding: 'none', eventReserve: 0, floor: 'none',
