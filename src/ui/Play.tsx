@@ -1,4 +1,5 @@
 import { playerColor } from './rounds';
+import { LiveBoard } from './Betting';
 import { mulliganStatus } from '../lib/mulligan';
 import { giveUpStrokes } from '../lib/rules';
 import { useMemo, useState } from 'react';
@@ -9,7 +10,7 @@ import { scoreName } from '../engine/scoring';
 import type { EventCode, HoleScore, ManualEvent, RoundData } from '../engine/types';
 import { parseVoice } from '../lib/voice';
 
-type View = 'input' | 'rank' | 'card' | 'why';
+type View = 'input' | 'board' | 'rank' | 'card' | 'why';
 
 export function manualEventsFor(r: SavedRound): ManualEvent[] {
   const s = new Set<string>();
@@ -95,7 +96,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
     <>
       <div className="holebar">
         <button aria-label="이전 홀" disabled={hIdx === 0} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx - 1].number } })}>‹</button>
-        <div className="h"><b className="num">{h}번 홀</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
+        <div className="h"><b className="num">{h}번 홀{res.bapanByHole[h] || preview.bapanByHole[h] ? <span className="bapanmark" title={(res.bapanByHole[h] ?? preview.bapanByHole[h]).why.join(', ')}> 🔥배판 ×{(res.bapanByHole[h] ?? preview.bapanByHole[h]).mult}</span> : null}</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
         <button aria-label="다음 홀" disabled={hIdx === holes.length - 1 || !holeDone} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx + 1].number } })}>›</button>
       </div>
       <div className="status num" aria-live="polite">
@@ -106,7 +107,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
       </div>
       <div className="wrap">
         <div className="row" role="tablist">
-          {([['input', '입력'], ['rank', '순위'], ['card', '스코어카드'], ['why', '계산 근거']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
+          {([['input', '입력'], ['board', '판돈 현황'], ['rank', '순위'], ['card', '스코어카드'], ['why', '계산 근거']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
         </div>
 
         {view === 'input' && <>
@@ -218,6 +219,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
           <p className="small mute">행을 누르면 해당 홀로 이동해 수정할 수 있습니다. 수정하면 전체 결과가 처음부터 다시 계산되고 감사 로그에 남습니다.</p>
         </div>}
 
+        {view === 'board' && <LiveBoard r={r} res={res} />}
         {view === 'why' && <WhyBox r={r} res={res} />}
       </div>
     </>
@@ -243,7 +245,7 @@ export function CardsBox({ r, res }: { r: SavedRound; res: ReturnType<typeof com
 }
 
 export function WhyBox({ r, res }: { r: SavedRound; res: ReturnType<typeof compute> }) {
-  const label = (uid: string) => r.config.slots.find((s) => s.uid === uid)?.label ?? (uid === 'setup' ? '시작' : uid === 'settle' ? '종료 정산' : uid);
+  const label = (uid: string) => r.config.slots.find((s) => s.uid === uid)?.label ?? (uid === 'setup' ? '시작' : uid === 'settle' ? '종료 정산' : uid === 'bapan' ? '🔥 배판' : uid);
   const acc = (a: string) => (a === 'POOL' ? '공동 풀' : a === 'EVENT_POOL' ? '이벤트 풀' : a === 'PENALTY_POOL' ? '페널티 풀' : a === 'SYSTEM' ? '발행' : a === 'SINK' ? '소멸' : playerName(r, a));
   return (
     <div className="card">

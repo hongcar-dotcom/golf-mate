@@ -7,6 +7,7 @@ import { makeAwards } from '../lib/awards';
 import { settleExpenses, type ExpenseItem } from '../engine/expenses';
 import { CardsBox, WhyBox } from './Play';
 import { RuleCard } from './RuleCard';
+import { SettleShare } from './Betting';
 
 const COLORS = ['#0f3d2e', '#c9a96e', '#3f7cac', '#b3261e'];
 
@@ -72,6 +73,7 @@ export default function Results({ round: r }: { round: SavedRound }) {
               <button className="btn" onClick={() => go('nineteen')}>19번 홀로 이동</button>
             </div>
           </div>
+          <SettleShare r={r} res={res} />
           <RuleCard r={r} />
         </>}
         {tab === 'awards' && <div className="card">

@@ -3,6 +3,7 @@ import { useApp, VBadge, Modal } from './common';
 import { uid, type SavedRound, type Course } from './store';
 import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
+import { BapanEditor } from './Betting';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, specialMulliganSlot } from '../engine/composer';
 import { matchName, matchRank, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
@@ -62,7 +63,7 @@ export default function Setup() {
   const r = draft;
   const upd = (patch: Partial<SavedRound>) => dispatch({ t: 'upsertRound', round: { ...r, ...patch } });
   const rebuild = (ids: string[], players = r.data.players, holes = r.data.holes, extra: Partial<SavedRound> = {}) =>
-    upd({ gameIds: ids, config: composeGames(ids, { players, holes, seed: r.data.seed }), ...extra, data: { ...r.data, players, holes } });
+    upd({ gameIds: ids, config: { ...composeGames(ids, { players, holes, seed: r.data.seed }), bapan: r.config.bapan }, ...extra, data: { ...r.data, players, holes } });
 
   const errors = validateConfig(r.config, r.data.players).filter((c) => c.level === 'error');
   const allAgreed = r.data.players.every((p) => r.rules.agreedBy.includes(p.id));
@@ -512,6 +513,7 @@ function GameStep({ r, upd, rebuild }: StepProps) {
         <h2>{r.config.name}</h2>
         <ConfigEditor config={r.config} players={r.data.players} holes={r.data.holes} seed={r.data.seed} onChange={(c) => upd({ config: c })} />
       </div>
+      <BapanEditor config={r.config} onChange={(c) => upd({ config: c })} />
       {hasHonest && <div className="card">
         <h2>어니스트 존 — 예상 스코어</h2>
         <p className="small mute">시작 후에는 수정할 수 없습니다. AI 추천값은 최근 3경기 평균(없으면 72+핸디캡).</p>

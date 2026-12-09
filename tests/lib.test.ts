@@ -250,3 +250,28 @@ describe('스코어카드 AI 결과 검증', () => {
     expect(parseScorecard('읽을 수 없음')).toBeNull();
   });
 });
+
+import { settlementRows, rankHistory } from '../src/lib/settle';
+import { compute as computeForSettle } from '../src/engine/engine';
+import { composeGames as composeForSettle } from '../src/engine/catalog';
+
+describe('정산표·현황판 요약', () => {
+  const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), handicap: 0 }));
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, si: i + 1 }));
+  const cfg = composeForSettle(['skins'], { players, holes, seed: 's' });
+  const inputs: Record<number, { scores: Record<string, { strokes: number }> }> = {};
+  for (let h = 1; h <= 3; h++) inputs[h] = { scores: { a: h === 2 ? 3 : 4, b: 5, c: 5, d: 5 } as never };
+  for (let h = 1; h <= 3; h++) inputs[h] = { scores: Object.fromEntries(Object.entries(inputs[h].scores).map(([k, v]) => [k, { strokes: v as unknown as number }])) };
+  const res = computeForSettle(cfg, { players, holes, seed: 's', inputs } as never);
+  it('게임별 증감 합 = 시작 대비 증감, 전원 합 0', () => {
+    const rows = settlementRows(cfg, res, players.map((p) => p.id));
+    for (const row of rows) expect(Math.round(row.byGame.reduce((s, b) => s + b.amount, 0) * 100) / 100).toBe(Math.round((row.final - (cfg.poolFunding === 'contribute' ? cfg.startGold : res.history[0].balances[row.pid])) * 100) / 100);
+    expect(rows[0].pid).toBe('a');
+    expect(rows[0].rank).toBe(1);
+  });
+  it('홀별 순위: 동점은 같은 순위', () => {
+    const rk = rankHistory(res, players.map((p) => p.id));
+    expect(rk[0].rank).toEqual({ a: 1, b: 1, c: 1, d: 1 });
+    expect(rk[rk.length - 1].rank.a).toBe(1);
+  });
+});

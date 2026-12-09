@@ -255,6 +255,23 @@ export interface GameConfig {
   /** 라운드 종료 후 남은 풀 처리 */
   poolLeftover: 'splitEqual' | 'burn' | 'toLeader' | 'returnEqual';
   slots: ComponentSlot[];
+  /** 한국식 배판: 조건이 생기면 다음 홀(파3는 그 홀) 홀 승부 GOLD를 배로. 홀 단위 승부(스킨스·타당·매치·팀매치·론)에만 적용 */
+  bapan?: BapanRule;
+}
+
+export interface BapanRule {
+  /** 직전 홀에 누구든 버디 이하 */
+  birdie: boolean;
+  /** 직전 홀에 누구든 트리플보기 이상(양파 포함) */
+  triplePlus: boolean;
+  /** 직전 홀 전원 동타(무승부) */
+  allTie: boolean;
+  /** 파3 홀은 그 홀 자체가 배판 */
+  par3: boolean;
+  /** 조건 여러 개면 곱해서 쌓기(2→4→8). 끄면 몇 개든 2배 */
+  stack: boolean;
+  /** 최대 배수 */
+  maxMult: number;
 }
 
 // ───────────── 결과 ─────────────
@@ -297,4 +314,6 @@ export interface EngineResult {
   burned: number;
   warnings: string[];
   finished: boolean;
+  /** 배판 적용 홀: 배수와 이유 */
+  bapanByHole: Record<number, { mult: number; why: string[] }>;
 }

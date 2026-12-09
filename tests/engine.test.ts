@@ -399,3 +399,73 @@ describe('특별 멀리건(GOLD)', () => {
     expect(res.balances.A).toBe(res.balances.B);
   });
 });
+
+describe('한국식 배판', () => {
+  const tadang = () => composeGames(['tadang_hole'], { players: FOUR, holes: HOLES, seed: 's' });
+  const BP = { birdie: true, triplePlus: true, allTie: true, par3: false, stack: true, maxMult: 8 };
+  const h2 = (bapan?: typeof BP, sc: Record<number, number[]> = {}) => {
+    const c = { ...tadang(), bapan };
+    const r = compute(c, mkRound(sc, { upto: 3 }));
+    conservation(r);
+    return r;
+  };
+  it('직전 홀 버디 → 다음 홀 홀 승부 2배', () => {
+    const sc = { 1: [3, 4, 4, 4], 2: [4, 5, 4, 6] };
+    const off = h2(undefined, sc), on = h2(BP, sc);
+    for (const p of ['A', 'B', 'C', 'D']) expect(on.reports[1].deltas[p]).toBeCloseTo(off.reports[1].deltas[p] * 2);
+    expect(on.reports[0].deltas.A).toBe(off.reports[0].deltas.A); // 1번 홀은 그대로
+    expect(on.bapanByHole[2]).toEqual({ mult: 2, why: ['1번 홀 버디'] });
+    expect(on.reports[1].lines.some((l) => l.slot === 'bapan')).toBe(true);
+  });
+  it('끄면 배판 없음, 전원 동타면 다음 홀 2배', () => {
+    const sc = { 1: [4, 4, 4, 4], 2: [4, 5, 4, 6] };
+    expect(h2({ ...BP, allTie: false }, sc).bapanByHole[2]).toBeUndefined();
+    expect(h2(BP, sc).bapanByHole[2].mult).toBe(2);
+  });
+  it('조건 중첩: 쌓기면 4배, 아니면 2배, 최대 배수 제한', () => {
+    const sc = { 1: [3, 4, 4, 7], 2: [4, 5, 4, 6] };
+    const off = h2(undefined, sc);
+    const st = h2(BP, sc);
+    expect(st.bapanByHole[2].mult).toBe(4);
+    expect(st.reports[1].deltas.D).toBeCloseTo(off.reports[1].deltas.D * 4);
+    expect(h2({ ...BP, stack: false }, sc).bapanByHole[2].mult).toBe(2);
+    expect(h2({ ...BP, maxMult: 2 }, sc).bapanByHole[2].mult).toBe(2);
+  });
+  it('파3 홀은 그 홀 자체가 배판', () => {
+    expect(HOLES[2].par).toBe(3);
+    const sc = { 3: [3, 4, 3, 5] };
+    const off = h2(undefined, sc), on = h2({ ...BP, birdie: false, allTie: false, triplePlus: false, par3: true }, sc);
+    expect(on.bapanByHole[3].why).toEqual(['파3 홀']);
+    expect(on.reports[2].deltas.D).toBeCloseTo(off.reports[2].deltas.D * 2);
+  });
+  it('스킨스도 배판 적용, 보너스·벌칙은 그대로', () => {
+    const c = composeGames(['skins'], { players: FOUR, holes: HOLES, seed: 's' });
+    const sc = { 1: [3, 4, 4, 4], 2: [3, 4, 5, 5] };
+    const off = compute(c, mkRound(sc, { upto: 2 })), on = compute({ ...c, bapan: BP }, mkRound(sc, { upto: 2 }));
+    conservation(on);
+    expect(on.reports[1].deltas.A).toBeCloseTo(off.reports[1].deltas.A * 2);
+  });
+  it('이월분은 원래 홀 배수를 유지(배판 홀 판돈만 2배)', () => {
+    const c = { ...composeGames(['skins'], { players: FOUR, holes: HOLES, seed: 's' }), bapan: { ...BP, triplePlus: false, par3: false } };
+    const P = (h: number, d: number[]) => d.map((x) => HOLES[h - 1].par + x);
+    // 1홀 A 버디(→2홀 배판) · 2홀 A·B 동타(배판 10G 이월) · 3홀 전원 동타(5G 더해 15G 이월, →4홀 배판) · 4홀 A 승: 10 + 15 = 25G
+    const sc = { 1: P(1, [-1, 0, 0, 0]), 2: P(2, [0, 0, 1, 1]), 3: P(3, [0, 0, 0, 0]), 4: P(4, [-1, 0, 0, 0]) };
+    const r = compute(c, mkRound(sc, { upto: 4 }));
+    conservation(r);
+    expect(c.slots[0].comp).toMatchObject({ kind: 'skins', holeValue: 5, mode: 'perOpponent' });
+    expect(r.bapanByHole[2]?.mult).toBe(2);
+    expect(r.bapanByHole[3]).toBeUndefined();
+    expect(r.bapanByHole[4]?.mult).toBe(2);
+    expect(r.reports[3].deltas.A).toBe(75);
+    expect(r.reports[3].deltas.B).toBe(-25);
+  });
+  it('나소 정산은 배판과 무관', () => {
+    const c = composeGames(['nassau'], { players: FOUR, holes: HOLES, seed: 's' });
+    const sc = { 8: HOLES.slice(7, 8).flatMap((h) => [h.par - 1, h.par, h.par, h.par]) };
+    const off = compute(c, mkRound(sc, { upto: 9 })), on = compute({ ...c, bapan: BP }, mkRound(sc, { upto: 9 }));
+    conservation(on);
+    expect(on.bapanByHole[9]?.mult).toBe(2);
+    expect(on.reports[8].deltas).toEqual(off.reports[8].deltas);
+    expect(on.reports[8].deltas.A).toBe(15);
+  });
+});

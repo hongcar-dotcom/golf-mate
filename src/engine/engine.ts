@@ -56,8 +56,12 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
   const withdrawnAt = (p: PlayerId) => round.withdrawals?.[p] ?? Infinity;
   const isPlayer = (a: Account) => players.includes(a);
 
+  let curMult = 1; // 지금 처리 중인 구성요소에 적용할 배판 배수
+  const bapanByHole: Record<number, { mult: number; why: string[] }> = {};
+
   /** 원장 기록: 0G 보호·홀당/라운드 차감 상한·풀 잔액을 적용해 실제 이동량을 결정 */
   function post(slot: string, type: LedgerEntry['type'], from: Account, to: Account, requested: number, note: string, losable = true): number {
+    if (curMult > 1 && requested > 0) { requested = Math.round(requested * curMult * 100) / 100; note = `${note} [배판 ×${curMult}]`; }
     if (requested <= 0 || from === to) return 0;
     let amt = requested;
     const why: string[] = [];
@@ -193,9 +197,27 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
     perHole[h] = ctx;
     const prevCtx = perHole[holesSorted[holesSorted.indexOf(hole) - 1]?.number];
 
+    // 배판 배수 결정(직전 홀 결과 + 파3)
+    let holeMult = 1;
+    if (cfg.bapan) {
+      const bp = cfg.bapan, why: string[] = [];
+      if (prevCtx) {
+        const pp = prevCtx.hole.par, pa = prevCtx.active;
+        if (bp.birdie && pa.some((p) => prevCtx.gross[p] - pp <= -1)) why.push(`${prevCtx.hole.number}번 홀 버디`);
+        if (bp.triplePlus && pa.some((p) => prevCtx.gross[p] - pp >= 3)) why.push(`${prevCtx.hole.number}번 홀 트리플 이상`);
+        if (bp.allTie && pa.length > 1 && pa.every((p) => prevCtx.game[p] === prevCtx.game[pa[0]])) why.push(`${prevCtx.hole.number}번 홀 전원 동타`);
+      }
+      if (bp.par3 && hole.par === 3) why.push('파3 홀');
+      if (why.length) {
+        holeMult = Math.min(Math.max(2, bp.maxMult || 2), bp.stack ? 2 ** why.length : 2);
+        bapanByHole[h] = { mult: holeMult, why };
+        ctx.report.lines.push({ slot: 'bapan', text: `배판 ×${holeMult} — ${why.join(', ')}` });
+      }
+    }
     // 4~10. 구성요소 처리
     for (const slot of slots) {
       const c = slot.comp;
+      curMult = holeMult > 1 && (c.kind === 'skins' || c.kind === 'matchPlay' || c.kind === 'teamMatch' || c.kind === 'lone' || (c.kind === 'strokeDiff' && c.scope === 'hole')) ? holeMult : 1;
       const teamCtx = (spec: { scheme: string }) => ({
         slotUid: slot.uid, seed: round.seed,
         prevHole: prevCtx ? prevCtx.gross : null,
@@ -221,6 +243,7 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
         case 'honestJohn': break;
       }
     }
+    curMult = 1;
     for (const p of active) cumulative[p] += ctx.gross[p];
     for (const p of players) ctx.report.deltas[p] = round2(balances[p] - before[p]);
     for (const s of cfg.slots) if (carry[s.uid]) ctx.report.carry[s.uid] = carry[s.uid];
@@ -275,7 +298,7 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
   }
   const cardList = Object.values(cards).flat();
   return { computedThrough, incompleteHole, ledger, balances: { ...balances }, history, reports, cards: cardList,
-    teamsByHole, rngLog, totals, issued: round2(issued), burned: round2(burned), warnings, finished };
+    teamsByHole, rngLog, totals, issued: round2(issued), burned: round2(burned), warnings, finished, bapanByHole };
 
   // ───────────── 구성요소 구현 ─────────────
   function line(ctx: HoleCtx, slot: ComponentSlot, text: string) { ctx.report.lines.push({ slot: slot.uid, text }); }
@@ -299,8 +322,10 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
 
   function doSkins(slot: ComponentSlot, c: SkinsComp, ctx: HoleCtx, mk: (s: { scheme: string }) => Parameters<typeof teamsForHole>[3]) {
     const h = ctx.hole;
-    const base = nineValue(c, h);
+    const m = curMult; curMult = 1; // 배판은 이 홀 기본 판돈에만(이월분은 원래 홀 배수 유지)
+    const base = nineValue(c, h) * m;
     const value = base + (carry[slot.uid] ?? 0);
+    if (m > 1) line(ctx, slot, `배판 ×${m}: 이 홀 판돈 ${base}G`);
     let winners: PlayerId[]; // 개인 또는 승리팀 구성원
     let losers: PlayerId[];
     let tieGroup: PlayerId[] = [];
@@ -478,6 +503,7 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
       if (c.value > 0) post(slot.uid, 'transfer', l, w, c.value, `${ctx.hole.number}번 홀 매치 ${nm(w)} 승`);
     }
     if (c.nassau) {
+      curMult = 1; // 나소 정산은 배판과 무관
       const settle = (pick: 'f' | 'b' | 't', amt: number, label: string) => {
         for (const [key, v] of Object.entries(st)) {
           const [a, b] = key.split('|');
@@ -523,15 +549,16 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
       desc = `${cmpName(c.compare)} ${a}:${b}`;
     }
     const head = `${t[0].map(nm).join('+')} vs ${t[1].map(nm).join('+')} · ${desc}`;
+    const m = curMult; curMult = 1; // 배판은 이 홀 점수에만(이월 점수는 원래 홀 배수 유지)
     if (units === 0) {
       if (c.tie === 'carry' && c.compare !== 'vegas' && !(c.maxCarry != null && (carryCount[slot.uid] ?? 0) >= c.maxCarry) && ctx.hole.number !== lastHoleNo) {
-        carry[slot.uid] = (carry[slot.uid] ?? 0) + 1; carryCount[slot.uid] = (carryCount[slot.uid] ?? 0) + 1;
+        carry[slot.uid] = (carry[slot.uid] ?? 0) + m; carryCount[slot.uid] = (carryCount[slot.uid] ?? 0) + 1;
         line(ctx, slot, `${head} → 무승부, ${carry[slot.uid]}점 이월`);
       } else { line(ctx, slot, `${head} → 무승부`); carry[slot.uid] = 0; carryCount[slot.uid] = 0; }
       return;
     }
     const [W, L] = units > 0 ? [t[0], t[1]] : [t[1], t[0]];
-    const pts = Math.abs(units) + (c.compare === 'vegas' ? 0 : (carry[slot.uid] ?? 0));
+    const pts = Math.abs(units) * m + (c.compare === 'vegas' ? 0 : (carry[slot.uid] ?? 0));
     const amt = pts * c.value;
     if (c.mode === 'transfer') W.forEach((w, i) => post(slot.uid, 'transfer', L[i], w, amt, `${ctx.hole.number}번 홀 팀 승리(${pts}점)`));
     else splitFrom(slot.uid, 'award', 'POOL', W, amt * 2, `${ctx.hole.number}번 홀 팀 승리(${pts}점)`);
