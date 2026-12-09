@@ -11,11 +11,14 @@ export function chosung(s: string): string {
     return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch;
   }).join('');
 }
+// 휴대폰 키보드가 자음을 겹자음으로 합치는 경우(ㄱ+ㅅ→ㄳ) 다시 나눔
+const SPLIT: Record<string, string> = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+const norm = (q: string) => q.replace(/\s/g, '').toLowerCase().replace(/[ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄ]/g, (c) => SPLIT[c]);
 const isJamoOnly = (q: string) => /^[ㄱ-ㅎ\s]+$/.test(q);
 
 /** 검색어가 이름에 맞는지: 초성만 입력하면 초성 비교, 아니면 부분 일치(공백 무시) */
 export function matchName(query: string, name: string): boolean {
-  const q = query.replace(/\s/g, '').toLowerCase();
+  const q = norm(query);
   if (!q) return true;
   const n = name.replace(/\s/g, '').toLowerCase();
   if (isJamoOnly(q)) return chosung(n).includes(q);
@@ -30,6 +33,13 @@ export function matchName(query: string, name: string): boolean {
     return true;
   }
   return false;
+}
+
+/** 정렬용: 앞부분부터 맞으면 0, 중간에 맞으면 1 */
+export function matchRank(query: string, name: string): number {
+  const q = norm(query), n = name.replace(/\s/g, '').toLowerCase();
+  if (!q) return 1;
+  return (isJamoOnly(q) ? chosung(n) : n).startsWith(q) ? 0 : 1;
 }
 
 /** 두 좌표 사이 거리(km, 하버사인) */

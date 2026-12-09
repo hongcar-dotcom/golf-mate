@@ -224,3 +224,5 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .mbtn.on { background: color-mix(in srgb, var(--pc, var(--green)) 14%, var(--card)) } .mbtn:disabled { opacity: .45 }
 .mbtn.give { border-color: var(--line); color: var(--mute) }
 .mundo { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 18px; cursor: pointer; color: var(--ink) }
+.cdrop { max-height: 60vh; overflow-y: auto }
+.cgroup { padding: 6px 14px; font-size: 12px; font-weight: 700; color: var(--mute); background: var(--soft) }

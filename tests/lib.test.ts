@@ -116,6 +116,10 @@ describe('골프장 검색·위치·코스', () => {
     expect(matchName('ㅅㅋㅇ', '스카이72')).toBe(true);
     expect(matchName('ㄹㄷ', '레이크사이드')).toBe(false);
     expect(matchName('ㄹㅇㅋ', '레이크사이드')).toBe(true);
+    expect(matchName('ㄳㄹ', '골든 스카이 리조트')).toBe(false);
+    expect(matchName('ㅇㄹㅅ', '엘리시안')).toBe(true);
+    expect(matchName('ㄱㅅ', '가시')).toBe(true);
+    expect(matchName('ㄳ', '가시')).toBe(true);
     expect(matchName('레이크', '레이크사이드')).toBe(true);
     expect(matchName('레ㅇ', '레이크사이드')).toBe(true);
     expect(matchName('', '아무거나')).toBe(true);
@@ -164,5 +168,21 @@ describe('멀리건·홀 포기·새 룰', () => {
     const off = Object.fromEntries(RI2.map((r) => [r.id, r.options.find((o) => o.official)!.id]));
     expect(isOff2(off)).toBe(true);
     expect(isOff2({ ...off, cartPath: 'in1' })).toBe(false);
+  });
+});
+
+import { matchRank } from '../src/lib/courses';
+import { KR_COURSES } from '../src/data/krCourses';
+describe('전국 골프장 목록(공공데이터)', () => {
+  it('500곳 이상, 이름·지역·홀 수가 채워져 있고 이름 중복 없음', () => {
+    expect(KR_COURSES.length).toBeGreaterThan(500);
+    expect(new Set(KR_COURSES.map((c) => c[0])).size).toBe(KR_COURSES.length);
+    for (const c of KR_COURSES) { expect(c[0].length).toBeGreaterThan(1); expect(c[1]).toBeTruthy(); expect(c[4]).toBeGreaterThan(0); }
+  });
+  it('초성 검색으로 실제 골프장을 찾는다', () => {
+    const hit = KR_COURSES.filter((c) => matchName('ㄹㄷㄴ', c[0])).map((c) => c[0]);
+    expect(hit).toContain('라데나골프클럽');
+    expect(matchRank('ㄹㄷ', '라데나골프클럽')).toBe(0);
+    expect(matchRank('ㄱㅍ', '라데나골프클럽')).toBe(1);
   });
 });

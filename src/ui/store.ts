@@ -15,6 +15,8 @@ export interface SavedRound {
   courseName: string;
   courseId?: string;
   /** 선택한 전반·후반 코스 이름, 골프장 위치(자동 저장용) */
+  /** 공공데이터 골프장 정보(예: 춘천시 · 27홀 · 회원제) */
+  courseInfo?: string;
   front?: string; back?: string; courseLoc?: { lat: number; lng: number } | null;
   mode: 'field' | 'screen';
   data: RoundData;

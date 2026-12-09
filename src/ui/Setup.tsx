@@ -5,13 +5,14 @@ import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, pars
 import { ConfigEditor } from './ConfigEditor';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, specialMulliganSlot } from '../engine/composer';
-import { matchName, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
+import { matchName, matchRank, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
 import { defaultMulligan, mulliganChoice } from '../lib/mulligan';
 import { recommend, suggestPrediction, estimateHandicap, type Relation, type Situation } from '../lib/recommend';
 import { RULE_ITEMS, RULE_PRESETS, isOfficialRecord, maxStrokesFromRules, ruleSummary } from '../lib/rules';
 import { getLocation, mapLinks } from '../lib/nineteen';
 import type { Player } from '../engine/types';
 import { RuleCard } from './RuleCard';
+import type { KrCourse } from '../data/krCourses';
 
 const STEPS = ['참가자', '골프장', '게임', '오늘의 룰', '시작'];
 const STYLES = ['진검승부형', '승부욕 강한형', '전략형', '명랑골프형', '접대골프형', '실력향상형', '초보골퍼', '친목형'];
@@ -90,7 +91,7 @@ export default function Setup() {
                   const ex = state.courses.find((c) => c.id === r.courseId);
                   courseId = ex?.id ?? uid('c');
                   const f = r.front ?? 'OUT', b = r.back ?? 'IN';
-                  dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region ?? '', holes: r.data.holes.map((h) => ({ ...h })),
+                  dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region || r.courseInfo || '', holes: r.data.holes.map((h) => ({ ...h })),
                     source: ex?.source ?? '사용자 입력', addedAt: ex?.addedAt ?? now, lat: ex?.lat ?? r.courseLoc?.lat ?? null, lng: ex?.lng ?? r.courseLoc?.lng ?? null,
                     nines: mergeNines(ex ? ninesOf(ex) : [], r.data.holes, f, b) } });
                 }
@@ -222,8 +223,14 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
   const [focus, setFocus] = useState(false);
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(r.courseLoc ?? null);
   const [gps, setGps] = useState<string | null>(null);
+  const [kr, setKr] = useState<KrCourse[]>([]);
+  useEffect(() => { import('../data/krCourses').then((m) => setKr(m.KR_COURSES)); }, []);
   const holes = r.data.holes;
   const setHoles = (hs: typeof holes) => rebuild(r.gameIds, r.data.players, hs);
+  const pickKr = (c: KrCourse) => { upd({ courseName: c[0], courseId: undefined, courseInfo: `${c[1]} ${c[2]} · ${c[4]}홀 · ${c[5]}` }); setQ(c[0]); setFocus(false); };
+  const krHits = q.trim() ? kr.filter((c) => !state.courses.some((x) => x.name === c[0]) && (matchName(q, c[0]) || matchName(q, c[2])))
+    .sort((a, b) => matchRank(q, a[0]) - matchRank(q, b[0]) || a[0].localeCompare(b[0], 'ko')).slice(0, 12) : [];
+  const krInfo = !r.courseId && r.courseInfo && kr.some((c) => c[0] === r.courseName) ? r.courseInfo : null;
   const course = state.courses.find((c) => c.id === r.courseId);
   const front = r.front ?? 'OUT', back = r.back ?? 'IN';
   const nines = course ? mergeNines(ninesOf(course), holes, front, back) : [];
@@ -262,18 +269,23 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
         {r.mode === 'field' && <button className="chip" onClick={locate}>📍 내 위치로 찾기</button>}
       </div>
       <div className="csearch">
-        <input type="search" aria-label="골프장 검색" placeholder="골프장 이름 또는 초성 (예: ㅅㅋㅇ)" value={q} autoComplete="off"
+        <input type="search" aria-label="골프장 검색" placeholder="골프장 이름·초성·지역 (예: ㄹㄷㄴ, 춘천)" value={q} autoComplete="off"
           onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
-          onChange={(e) => { setQ(e.target.value); const c = state.courses.find((x) => x.name === e.target.value.trim()); if (c) pick(c); else upd({ courseName: e.target.value, courseId: undefined }); }} />
+          onChange={(e) => { setQ(e.target.value); setFocus(true); const c = state.courses.find((x) => x.name === e.target.value.trim()); if (c) pick(c); else upd({ courseName: e.target.value, courseId: undefined, courseInfo: undefined }); }} />
         {focus && (hits.length > 0 || q.trim()) && <div className="cdrop" role="listbox">
+          {hits.length > 0 && <div className="cgroup">내가 저장한 골프장</div>}
           {hits.map(({ c, km }) => <button key={c.id} role="option" aria-selected={c.id === r.courseId} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
             <b>{c.name}</b><span className="small mute">{km != null ? `${km.toFixed(1)}km · ` : ''}{ninesOf(c).map((n) => n.name).join('·')}</span></button>)}
+          {krHits.length > 0 && <div className="cgroup">전국 골프장 ({kr.length}곳)</div>}
+          {krHits.map((c) => <button key={c[0] + c[3]} role="option" aria-selected={r.courseName === c[0]} onMouseDown={(e) => e.preventDefault()} onClick={() => pickKr(c)}>
+            <b>{c[0]}</b><span className="small mute">{c[1]} {c[2]} · {c[4]}홀 · {c[5]}</span></button>)}
           {q.trim() && !/^[ㄱ-ㅎ\s]+$/.test(q) && !state.courses.some((c) => c.name === q.trim()) && <button onMouseDown={(e) => e.preventDefault()} onClick={() => setFocus(false)}>
             <b>+ "{q.trim()}" 새 골프장으로 입력</b><span className="small mute">홀 정보를 한 번 입력하면 저장돼요</span></button>}
         </div>}
       </div>
       {gps && <p className="small mute" style={{ margin: '6px 2px 0' }}>{gps}</p>}
-      {state.courses.length === 0 && <p className="small mute" style={{ margin: '6px 2px 0' }}>아직 저장된 골프장이 없어요. 전국 골프장 목록은 준비 중이며, 지금은 내가 입력한 골프장만 검색됩니다.</p>}
+      {krInfo && <p className="small" style={{ margin: '6px 2px 0' }}>📋 {krInfo} <span className="mute">— 공공데이터(문체부, 2024-12-31). 코스 이름·홀별 파·거리·OB는 원자료에 없어 직접 입력해 주세요.</span></p>}
+      {!r.courseName && <p className="small mute" style={{ margin: '6px 2px 0' }}>전국 골프장 {kr.length || 515}곳을 이름·초성·지역(시군구)으로 찾을 수 있어요. 예: ㄹㄷㄴ, 춘천</p>}
 
       <h3 style={{ marginTop: 14 }}>코스 선택</h3>
       {course && nines.length > 2 ? <div className="grid2">
