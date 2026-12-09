@@ -1,0 +1,2 @@
+{ "name": "GOLF MATE 2.0", "short_name": "GOLF MATE", "start_url": "./", "display": "standalone", "background_color": "#f7f2e6", "theme_color": "#0f3d2e", "lang": "ko",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
