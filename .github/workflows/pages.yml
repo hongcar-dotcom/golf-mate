@@ -3,8 +3,11 @@ name: Deploy to GitHub Pages
 # test → 테스트 앱(https://hongcar-dotcom.github.io/golf-mate/test/)
 on:
   push:
-    branches: [main, test]
+    branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Test branch updated']
+    types: [completed]
 permissions:
   contents: read
   pages: write
@@ -14,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-node@v4

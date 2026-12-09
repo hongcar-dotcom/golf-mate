@@ -1,0 +1,14 @@
+name: Test branch updated
+# test 브랜치 푸시 시 테스트만 실행 → 완료되면 pages.yml이 main 기준으로 두 앱을 배포
+on:
+  push:
+    branches: [test]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm test

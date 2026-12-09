@@ -5,7 +5,7 @@
 ## 3단 구조: 음성 지시 → 테스트 앱 → 실제 앱
 - 실제 앱: https://hongcar-dotcom.github.io/golf-mate/ (`main` 브랜치)
 - 테스트 앱: https://hongcar-dotcom.github.io/golf-mate/test/ (`test` 브랜치, 기록 저장 공간 분리, 상단에 빨간 "테스트 버전" 띠)
-- `main`이나 `test`에 푸시하면 GitHub Actions가 테스트 후 두 앱을 함께 배포(1~3분).
+- `main`이나 `test`에 푸시하면 GitHub Actions가 테스트 후 두 앱을 함께 배포(1~3분). test 푸시는 "Test branch updated" 워크플로 성공 후 "Deploy to GitHub Pages"가 이어서 실행된다.
 
 ## 지시를 받았을 때 (기본)
 1. `test` 브랜치에서 작업한다(`git fetch origin test` 후 최신 상태에서 시작). 처음에 `test`가 `main`보다 뒤처져 있으면 `main`을 먼저 합친다.
