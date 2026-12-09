@@ -88,3 +88,21 @@ describe('참가자 입력 편의', () => {
     expect(new Set([0, 1, 2, 3].map(playerColor)).size).toBe(4);
   });
 });
+
+import { parseRecentScores, recentAverage, PLAYER_COLORS } from '../src/ui/rounds';
+describe('최근 3경기 스코어', () => {
+  it('입력 중인 칸(예: 9)은 무시하고 유효 스코어만 사용', () => {
+    expect(parseRecentScores(['9', '', ''])).toEqual([]);
+    expect(parseRecentScores(['92', '88', ''])).toEqual([92, 88]);
+    expect(parseRecentScores(['105', '99', '101'])).toEqual([105, 99, 101]);
+  });
+  it('평균은 최근 3경기, 소수 1자리, 없으면 null', () => {
+    expect(recentAverage([92, 88, 95])).toBe(91.7);
+    expect(recentAverage([90])).toBe(90);
+    expect(recentAverage([])).toBeNull();
+    expect(recentAverage(undefined)).toBeNull();
+  });
+  it('색 순서: 파랑·빨강·노랑·초록', () => {
+    expect(PLAYER_COLORS).toEqual(['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55']);
+  });
+});

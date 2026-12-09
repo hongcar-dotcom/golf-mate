@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, VBadge } from './common';
 import { uid, type SavedRound } from './store';
-import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap } from './rounds';
+import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, defaultHoles, DEFAULT_PARS_72 } from '../engine/composer';
@@ -89,10 +89,25 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
 }) {
   const [hcp, setHcp] = useState<string | null>(null); // 입력 중인 핸디캡 문자열
   const [more, setMore] = useState(false);
+  // 최근 스코어 3칸: 입력 중(예: '9')에도 숫자가 지워지지 않도록 칸별 문자열로 보관
+  const [rs, setRs] = useState<string[]>(() => [0, 1, 2].map((k) => (p.recentScores?.[k] != null ? String(p.recentScores[k]) : '')));
+  const setScoreAt = (k: number, v: string) => {
+    const next = rs.map((x, j) => (j === k ? v.replace(/[^0-9]/g, '').slice(0, 3) : x));
+    setRs(next);
+    const scores = parseRecentScores(next);
+    const prev = p.recentScores ?? [];
+    if (scores.length !== prev.length || scores.some((x, j) => x !== prev[j]))
+      edit({ recentScores: scores, ...(scores.length ? { handicap: estimateHandicap({ ...p, recentScores: scores }) } : {}) });
+    if (next[k].length === 3 || (next[k].length === 2 && Number(next[k]) > 50)) {
+      const el = document.querySelector<HTMLInputElement>(`[aria-label="${p.name} 최근 ${k + 2}번째 스코어"]`);
+      if (k < 2 && el && !el.value) el.focus();
+    }
+  };
+  const avg = recentAverage(p.recentScores);
   const commitHcp = () => { if (hcp !== null) { edit({ handicap: parseHandicap(hcp, p.handicap) }); setHcp(null); } };
   const bump = (d: number) => edit({ handicap: Math.max(0, Math.min(54, p.handicap + d)) });
   return (
-    <div className="ptile" style={{ ['--pc' as string]: playerColor(i) }}>
+    <div className={`ptile ${i % 4 === 2 ? 'yellow-fix' : ''}`} style={{ ['--pc' as string]: playerColor(i) }}>
       <div className="ptop"><span className="pno">{i + 1}</span>
         <span className="row" style={{ gap: 2 }}>
           <button className="icon" aria-label={`${p.name} 친구로 저장`} title="친구 저장" onClick={onSave}>☆</button>
@@ -113,14 +128,21 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
         </label>
         <button className="hb" aria-label={`${p.name} 핸디캡 1 늘리기`} onClick={() => bump(1)}>+</button>
       </div>
+      <div className="precent">
+        <span className="small mute">최근 3경기 스코어</span>
+        <div className="pscores">
+          {[0, 1, 2].map((k) => <input key={k} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} enterKeyHint={k < 2 ? 'next' : 'done'}
+            aria-label={`${p.name} 최근 ${k + 1}번째 스코어`} placeholder="—" value={rs[k]}
+            onChange={(e) => setScoreAt(k, e.target.value)} />)}
+        </div>
+        <div className="pavg">평균 <b className="num">{avg == null ? '—' : avg.toFixed(1)}</b>{avg == null && <span className="small mute"> (미입력)</span>}</div>
+      </div>
       <button className="pmore" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '접기 ▲' : '상세 설정 ▼'}</button>
       {more && <div className="pdetail">
-        <label className="f">최근 스코어(쉼표)<input type="text" inputMode="numeric" placeholder="92,88,95" value={(p.recentScores ?? []).join(',')}
-          onChange={(e) => { const rs = e.target.value.split(',').map((x) => parseInt(x.trim(), 10)).filter((x) => x > 50 && x < 160); edit({ recentScores: rs, ...(rs.length ? { handicap: estimateHandicap({ ...p, recentScores: rs }) } : {}) }); }} /></label>
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
         {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
         <label className="f">공식 핸디 인덱스<input type="number" step="0.1" inputMode="decimal" value={p.officialIndex ?? ''} onChange={(e) => edit({ officialIndex: e.target.value === '' ? null : Number(e.target.value) })} /></label>
-        <span className="small mute">{p.recentScores?.length ? `최근 ${p.recentScores.length}경기 평균 기반 추정(공식 WHS 아님)` : '핸디캡은 게임용 간편값'}</span>
+        <span className="small mute">핸디는 게임용 간편값(공식 WHS 아님). 최근 스코어를 넣으면 평균−72로 자동 추정됩니다.</span>
       </div>}
     </div>
   );

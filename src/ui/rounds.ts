@@ -7,7 +7,7 @@ import { RULE_PRESETS } from '../lib/rules';
 import type { Player } from '../engine/types';
 
 /** 참가자 4명 고유 색(1~4사분면) */
-export const PLAYER_COLORS = ['#2f6fd6', '#d9484f', '#e08a1e', '#8a5cd1'];
+export const PLAYER_COLORS = ['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55']; // 파랑·빨강·노랑·초록
 export const playerColor = (i: number) => PLAYER_COLORS[((i % 4) + 4) % 4];
 /** 자동으로 붙은 기본 이름(골퍼1 등)인지 — 누르면 비워 바로 입력할 수 있게 */
 export const isDefaultName = (name: string) => /^골퍼\s?\d+$/.test(name.trim());
@@ -17,6 +17,14 @@ export const finalizeName = (name: string, i: number) => name.trim() || `골퍼$
 export const parseHandicap = (raw: string, fallback = 18) => {
   const n = parseInt(raw.replace(/[^0-9]/g, ''), 10);
   return Number.isFinite(n) ? Math.max(0, Math.min(54, n)) : fallback;
+};
+
+/** 최근 스코어 칸 3개(문자열) → 유효한 스코어(50~159)만 */
+export const parseRecentScores = (raw: string[]) => raw.map((x) => parseInt(x, 10)).filter((x) => x > 50 && x < 160);
+/** 최근 3경기 평균(소수 1자리), 없으면 null */
+export const recentAverage = (scores?: number[]) => {
+  const xs = (scores ?? []).slice(-3);
+  return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null;
 };
 
 export function blankPlayers(n = 4): Player[] {
