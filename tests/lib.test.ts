@@ -1,3 +1,4 @@
+import { dayPillar, relation, mbtiTeams, sajuRecommend, pairings } from '../src/lib/fun';
 import { describe, it, expect } from 'vitest';
 import { recommend } from '../src/lib/recommend';
 import { makeAwards } from '../src/lib/awards';
@@ -295,5 +296,39 @@ describe('골프장 홈페이지 기준 홀 정보', () => {
     const ns = hpToNines(HP_COURSES['한원컨트리클럽']);
     expect(ns.map((n) => n.name)).toEqual(['고구려', '백제', '신라']);
     expect(ns[0].holes[0]).toMatchObject({ number: 1, par: 4, white: 313 });
+  });
+});
+
+describe('재미 기능: 사주 일주·MBTI 팀', () => {
+  it('일주 계산 기준점', () => {
+    expect(dayPillar('2000-01-01')).toMatchObject({ stem: '무', branch: '오', element: '토', yang: true, idx: 54 });
+    expect(dayPillar('1900-01-01')).toMatchObject({ stem: '갑', branch: '술', idx: 10 });
+    expect(dayPillar('1976-01-29')?.idx).toBe((54 - 8738 % 60 + 60) % 60); // 2000-01-01까지 8738일
+    expect(dayPillar('abc')).toBeNull();
+  });
+  it('오행 관계', () => {
+    expect(relation('목', '화')).toBe('상생');
+    expect(relation('수', '목')).toBe('상생');
+    expect(relation('목', '토')).toBe('상극');
+    expect(relation('금', '금')).toBe('같음');
+  });
+  it('2:2 편성은 3가지', () => { expect(pairings([1, 2, 3, 4])).toHaveLength(3); });
+  const ps = [
+    { id: 'a', name: 'A', mbti: 'ENTJ', birth: '1976-01-29' }, { id: 'b', name: 'B', mbti: 'ISFP', birth: '1980-05-05' },
+    { id: 'c', name: 'C', mbti: 'ESTP', birth: '1985-10-10' }, { id: 'd', name: 'D', mbti: 'INFJ', birth: '1990-03-03' },
+  ];
+  it('MBTI 팀: 4명 모두 포함, 같은 시드 같은 결과', () => {
+    const t = mbtiTeams(ps, 's1')!;
+    expect([...t.teams[0], ...t.teams[1]].sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(mbtiTeams(ps, 's1')).toEqual(t);
+    expect(mbtiTeams(ps.slice(0, 3), 's1')).toBeNull();
+    expect(mbtiTeams([...ps.slice(0, 3), { id: 'd', name: 'D' }], 's1')).toBeNull();
+  });
+  it('사주 추천: 행운 홀 1~18, 4명이면 팀', () => {
+    const r = sajuRecommend(ps, 'x')!;
+    expect(r.people).toHaveLength(4);
+    r.people.forEach((p) => { expect(p.luckyHole).toBeGreaterThanOrEqual(1); expect(p.luckyHole).toBeLessThanOrEqual(18); });
+    expect([...r.teams![0], ...r.teams![1]].sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(sajuRecommend(ps.slice(0, 1), 'x')).toBeNull();
   });
 });

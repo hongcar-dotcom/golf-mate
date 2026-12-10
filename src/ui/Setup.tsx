@@ -4,6 +4,8 @@ import { uid, type SavedRound, type Course } from './store';
 import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
 import { BapanEditor } from './Betting';
+import { FunCard } from './Fun';
+import { MBTI_TYPES } from '../lib/fun';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, specialMulliganSlot } from '../engine/composer';
 import { matchName, matchRank, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
@@ -187,6 +189,8 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
       {<div className="pdetail">
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
         {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
+        <label className="f">MBTI<select value={p.mbti ?? ''} onChange={(e) => edit({ mbti: e.target.value || undefined })}><option value="">미입력</option>{MBTI_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
+        <label className="f">생년월일<input type="date" min="1900-01-01" max="2100-12-31" value={p.birth ?? ''} onChange={(e) => edit({ birth: e.target.value || undefined })} /></label>
       </div>}
     </div>
   );
@@ -225,6 +229,7 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
           onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}><span className="plus">+</span>참가자 추가</button>}
       </div>
       <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디 칸을 누르면 기본값이 지워져 바로 입력돼요. 핸디는 게임용 간편값(공식 아님)이며, 최근 스코어를 넣으면 평균−72로 자동 계산돼요.</p>
+      <FunCard players={ps} onApply={(order) => setPlayers(order.map((id) => ps.find((p) => p.id === id)!))} />
       <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={r.consentGender} onChange={(e) => upd({ consentGender: e.target.checked })} />
         <span className="small">팀 편성(혼성·남녀 대결)에 성별을 사용하는 데 참가자 전원이 동의했습니다. 체크하지 않으면 성별을 입력·사용하지 않습니다.</span></label>
     </div>

@@ -12,6 +12,9 @@ export interface Player {
   recentScores?: number[];
   officialIndex?: number | null;
   style?: string;
+  /** 재미 기능용(선택): MBTI 4글자, 생년월일 YYYY-MM-DD */
+  mbti?: string;
+  birth?: string;
 }
 
 export interface HoleInfo {
