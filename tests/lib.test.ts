@@ -332,3 +332,31 @@ describe('재미 기능: 사주 일주·MBTI 팀', () => {
     expect(sajuRecommend(ps.slice(0, 1), 'x')).toBeNull();
   });
 });
+
+import { bestTeams } from '../src/lib/fun';
+describe('찰떡궁합 팀 배정', () => {
+  const base = [
+    { id: 'a', name: 'A', handicap: 5 }, { id: 'b', name: 'B', handicap: 25 },
+    { id: 'c', name: 'C', handicap: 10 }, { id: 'd', name: 'D', handicap: 20 },
+  ];
+  const key = (t: [string[], string[]]) => t.map((x) => [...x].sort().join('')).sort().join('|');
+  it('입력이 핸디뿐이면 핸디 합이 가장 비슷하게', () => {
+    const r = bestTeams(base)!;
+    expect(key(r.teams)).toBe('ab|cd'); // 30 대 30
+    expect(r.used).toEqual(['핸디']);
+  });
+  it('남2·여2면 핸디가 같을 때 혼성 팀 우선', () => {
+    const ps = [
+      { id: 'a', name: 'A', handicap: 10, gender: 'M' as const }, { id: 'b', name: 'B', handicap: 10, gender: 'M' as const },
+      { id: 'c', name: 'C', handicap: 10, gender: 'F' as const }, { id: 'd', name: 'D', handicap: 10, gender: 'F' as const },
+    ];
+    const r = bestTeams(ps)!;
+    expect(key(r.teams)).not.toBe('ab|cd');
+    expect(r.used).toContain('성별');
+  });
+  it('4명이 아니면 없음, 일부만 입력해도 작동', () => {
+    expect(bestTeams(base.slice(0, 3))).toBeNull();
+    const r = bestTeams([{ ...base[0], mbti: 'ENTJ' }, base[1], { ...base[2], birth: '1976-01-29' }, base[3]])!;
+    expect([...r.teams[0], ...r.teams[1]].sort()).toEqual(['a', 'b', 'c', 'd']);
+  });
+});

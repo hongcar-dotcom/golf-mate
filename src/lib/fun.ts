@@ -125,3 +125,46 @@ export function sajuRecommend(players: FunPlayer[], seed: string): SajuResult | 
   const lines = [pick(rnd, ['오늘 상생 기운이 가장 센 팀이 19번 홀 메뉴 결정권!', '같은 오행끼리는 첫 홀 동시 티샷 금지(기운 충돌 주의 😄)', '상극 팀은 서로 “나이스 샷” 3번씩 해 주기'])];
   return { people, teams, teamWhy, lines };
 }
+
+// ───────── 찰떡궁합: 핸디·성별·MBTI·오행을 함께 보는 최적 2:2 ─────────
+export interface MatchPlayer extends FunPlayer { handicap: number; gender?: 'M' | 'F' | null }
+export interface BestTeams { teams: [string[], string[]]; reasons: string[]; hcp: [number, number]; used: string[] }
+
+/** 4명을 3가지 2:2 조합 중 점수가 가장 높은 것으로 배정. 입력 안 한 항목은 점수에서 빠진다.
+ *  점수 = −2×(팀 핸디 합 차이) + 혼성 팀 6점(남2·여2일 때) + MBTI 다른 글자 1점 + 오행 상생 3·같음 1·음양 조화 1 */
+export function bestTeams(players: MatchPlayer[]): BestTeams | null {
+  if (players.length !== 4) return null;
+  const sumH = (t: MatchPlayer[]) => t.reduce((s, p) => s + (Number.isFinite(p.handicap) ? p.handicap : 0), 0);
+  const genders = players.map((p) => p.gender).filter((g) => g === 'M' || g === 'F');
+  const useGender = genders.length === 4 && genders.filter((g) => g === 'M').length === 2;
+  const mb = (p: MatchPlayer) => (isMbti(p.mbti) ? p.mbti!.toUpperCase() : null);
+  const dp = (p: MatchPlayer) => dayPillar(p.birth ?? '');
+  const pairScore = (a: MatchPlayer, b: MatchPlayer) => {
+    let s = 0; const why: string[] = [];
+    if (useGender && a.gender !== b.gender) { s += 6; why.push('남녀 혼성'); }
+    const ma = mb(a), mbb = mb(b);
+    if (ma && mbb) { const d = diff(ma, mbb); s += d; why.push(d >= 3 ? `MBTI 정반대 케미(${ma}·${mbb})` : d === 0 ? `MBTI 쌍둥이(${ma})` : `MBTI ${d}글자 보완(${ma}·${mbb})`); }
+    const da = dp(a), db = dp(b);
+    if (da && db) {
+      const r = relation(da.element, db.element);
+      s += r === '상생' ? 3 : r === '같음' ? 1 : 0;
+      if (da.yang !== db.yang) s += 1;
+      why.push(`오행 ${da.element}·${db.element} ${r}${da.yang !== db.yang ? '·음양 조화' : ''}`);
+    }
+    return { s, why };
+  };
+  const scored = pairings(players).map((t) => {
+    const hd = Math.abs(sumH(t[0]) - sumH(t[1]));
+    const a = pairScore(t[0][0], t[0][1]), b = pairScore(t[1][0], t[1][1]);
+    return { t, hd, total: -2 * hd + a.s + b.s, why: [a.why, b.why] };
+  });
+  const best = scored.reduce((x, y) => (y.total > x.total ? y : x));
+  const [A, B] = best.t;
+  const used = ['핸디'];
+  if (useGender) used.push('성별');
+  if (players.some((p) => mb(p))) used.push('MBTI');
+  if (players.some((p) => dp(p))) used.push('음양오행');
+  const reasons = [`핸디 합 ${sumH(A)} 대 ${sumH(B)}${best.hd === 0 ? ' — 완벽한 균형' : best.hd <= 3 ? ' — 박빙' : ''}`];
+  [A, B].forEach((t, i) => { if (best.why[i].length) reasons.push(`${t[0].name}·${t[1].name}: ${best.why[i].join(', ')}`); });
+  return { teams: [A.map((p) => p.id), B.map((p) => p.id)], reasons, hcp: [sumH(A), sumH(B)], used };
+}

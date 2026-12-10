@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, VBadge, Modal } from './common';
 import { uid, type SavedRound, type Course } from './store';
-import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap, parseRecentScores, recentAverage } from './rounds';
+import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap } from './rounds';
 import { ConfigEditor } from './ConfigEditor';
 import { BapanEditor } from './Betting';
 import { FunCard } from './Fun';
@@ -10,7 +10,7 @@ import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig, specialMulliganSlot } from '../engine/composer';
 import { matchName, matchRank, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
 import { defaultMulligan, mulliganChoice } from '../lib/mulligan';
-import { recommend, suggestPrediction, estimateHandicap, type Relation, type Situation } from '../lib/recommend';
+import { recommend, suggestPrediction, type Relation, type Situation } from '../lib/recommend';
 import { RULE_ITEMS, RULE_PRESETS, isOfficialRecord, maxStrokesFromRules, ruleSummary } from '../lib/rules';
 import { getLocation, mapLinks } from '../lib/nineteen';
 import type { Player } from '../engine/types';
@@ -133,26 +133,11 @@ export default function Setup() {
 }
 
 type StepProps = { r: SavedRound; upd: (p: Partial<SavedRound>) => void; rebuild: (ids: string[], players?: Player[], holes?: SavedRound['data']['holes'], extra?: Partial<SavedRound>) => void };
-function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: {
-  p: Player; i: number; canDelete: boolean; consentGender: boolean;
+function PlayerTile({ p, i, canDelete, edit, onDelete, onSave }: {
+  p: Player; i: number; canDelete: boolean;
   edit: (x: Partial<Player>) => void; onDelete: () => void; onSave: () => void;
 }) {
   const [hcp, setHcp] = useState<string | null>(null); // 입력 중인 핸디캡 문자열
-  // 최근 스코어 3칸: 입력 중(예: '9')에도 숫자가 지워지지 않도록 칸별 문자열로 보관
-  const [rs, setRs] = useState<string[]>(() => [0, 1, 2].map((k) => (p.recentScores?.[k] != null ? String(p.recentScores[k]) : '')));
-  const setScoreAt = (k: number, v: string) => {
-    const next = rs.map((x, j) => (j === k ? v.replace(/[^0-9]/g, '').slice(0, 3) : x));
-    setRs(next);
-    const scores = parseRecentScores(next);
-    const prev = p.recentScores ?? [];
-    if (scores.length !== prev.length || scores.some((x, j) => x !== prev[j]))
-      edit({ recentScores: scores, ...(scores.length ? { handicap: estimateHandicap({ ...p, recentScores: scores }) } : {}) });
-    if (next[k].length === 3 || (next[k].length === 2 && Number(next[k]) > 50)) {
-      const el = document.querySelector<HTMLInputElement>(`[aria-label="${p.name} 최근 ${k + 2}번째 스코어"]`);
-      if (k < 2 && el && !el.value) el.focus();
-    }
-  };
-  const avg = recentAverage(p.recentScores);
   const commitHcp = () => { if (hcp !== null) { edit({ handicap: parseHandicap(hcp, p.handicap) }); setHcp(null); } };
   const bump = (d: number) => edit({ handicap: Math.max(0, Math.min(54, p.handicap + d)) });
   return (
@@ -177,20 +162,14 @@ function PlayerTile({ p, i, canDelete, consentGender, edit, onDelete, onSave }: 
         </label>
         <button className="hb" aria-label={`${p.name} 핸디캡 1 늘리기`} onClick={() => bump(1)}>+</button>
       </div>
-      <div className="precent">
-        <span className="small mute">최근 3경기 스코어</span>
-        <div className="pscores">
-          {[0, 1, 2].map((k) => <input key={k} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} enterKeyHint={k < 2 ? 'next' : 'done'}
-            aria-label={`${p.name} 최근 ${k + 1}번째 스코어`} placeholder="—" value={rs[k]}
-            onChange={(e) => setScoreAt(k, e.target.value)} />)}
-        </div>
-        <div className="pavg">평균 <b className="num">{avg == null ? '—' : avg.toFixed(1)}</b>{avg == null && <span className="small mute"> (미입력)</span>}</div>
+      <div className="pgender" role="group" aria-label={`${p.name} 성별`}>
+        {([['M', '남'], ['F', '여']] as const).map(([g, t]) => <button key={g} className={'chip' + (p.gender === g ? ' on' : '')}
+          onClick={() => edit({ gender: p.gender === g ? null : g })}>{t}</button>)}
       </div>
       {<div className="pdetail">
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
-        {consentGender && <label className="f">성별<select value={p.gender ?? ''} onChange={(e) => edit({ gender: (e.target.value || null) as Player['gender'] })}><option value="">미입력</option><option value="M">남</option><option value="F">여</option></select></label>}
         <label className="f">MBTI<select value={p.mbti ?? ''} onChange={(e) => edit({ mbti: e.target.value || undefined })}><option value="">미입력</option>{MBTI_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
-        <label className="f">생년월일<input type="date" min="1900-01-01" max="2100-12-31" value={p.birth ?? ''} onChange={(e) => edit({ birth: e.target.value || undefined })} /></label>
+        <label className="f">생년월일(음양오행)<input type="date" min="1900-01-01" max="2100-12-31" value={p.birth ?? ''} onChange={(e) => edit({ birth: e.target.value || undefined })} /></label>
       </div>}
     </div>
   );
@@ -223,15 +202,13 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
         }}>+ {f.name}</button>)}
       </div>}
       <div className="pgrid">
-        {ps.map((p, i) => <PlayerTile key={p.id} p={p} i={i} canDelete={ps.length > 2} consentGender={r.consentGender}
+        {ps.map((p, i) => <PlayerTile key={p.id} p={p} i={i} canDelete={ps.length > 2}
           edit={(x) => edit(i, x)} onDelete={() => setPlayers(ps.filter((_, j) => j !== i))} onSave={() => dispatch({ t: 'upsertFriend', p: { ...p } })} />)}
         {ps.length < 4 && <button className="ptile add" style={{ ['--pc' as string]: playerColor(ps.length) }}
           onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}><span className="plus">+</span>참가자 추가</button>}
       </div>
-      <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디 칸을 누르면 기본값이 지워져 바로 입력돼요. 핸디는 게임용 간편값(공식 아님)이며, 최근 스코어를 넣으면 평균−72로 자동 계산돼요.</p>
+      <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디 칸을 누르면 기본값이 지워져 바로 입력돼요. 핸디는 게임용 간편값(공식 아님). 성별·골프 성향·MBTI·생년월일은 모두 선택이라 비워 둬도 다음으로 넘어가요.</p>
       <FunCard players={ps} onApply={(order) => setPlayers(order.map((id) => ps.find((p) => p.id === id)!))} />
-      <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={r.consentGender} onChange={(e) => upd({ consentGender: e.target.checked })} />
-        <span className="small">팀 편성(혼성·남녀 대결)에 성별을 사용하는 데 참가자 전원이 동의했습니다. 체크하지 않으면 성별을 입력·사용하지 않습니다.</span></label>
     </div>
   );
 }

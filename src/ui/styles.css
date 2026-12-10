@@ -147,13 +147,8 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .ptile.add .plus { font-size: 34px; line-height: 1 }
 .pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px }
 
-.ptile .precent { display: grid; gap: 4px; justify-items: center; border-top: 1px dashed var(--line); padding-top: 8px }
-.ptile .pscores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100% }
-.ptile .pscores input { min-height: 40px; height: 40px; padding: 0; text-align: center; font-size: 17px; font-weight: 700; border-radius: 10px }
-.ptile .pscores input:focus { border-color: var(--pc); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 25%, transparent) }
-.ptile .pavg { font-size: 14px; color: var(--mute) } .ptile .pavg b { font-size: 18px; color: var(--pc) }
 .ptile.yellow-fix .pno { color: #1d1a12 }
-.ptile.yellow-fix .hb, .ptile.yellow-fix .pavg b { color: #9a7300 }
+.ptile.yellow-fix .hb { color: #9a7300 }
 
 /* 설정 마법사 하단 고정 바 */
 .wizbar { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -253,3 +248,9 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .funteams > div { display: grid; gap: 2px; padding: 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line) }
 .funteams .vs { font-weight: 800; opacity: .6 }
 .funlines { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px }
+.ptile .pgender { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.ptile .pgender .chip { justify-content: center; min-height: 38px }
+.ptile .pgender .chip.on { background: var(--pc); border-color: var(--pc) }
+.ptile.yellow-fix .pgender .chip.on { color: #1d1a12 }
+.chalddeok { width: 100%; min-height: 54px; font-size: 18px; margin-top: 8px }
+.funbest { margin-top: 8px; padding: 10px; border-radius: 12px; border: 2px solid var(--green); background: var(--card) }
