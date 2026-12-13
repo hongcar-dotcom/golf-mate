@@ -8,6 +8,7 @@ import Results from './Results';
 import GameLib from './GameLib';
 import Nineteen from './Nineteen';
 import MyGolf from './MyGolf';
+import { applyPrefs, loadPrefs, watchSystemTheme } from './prefs';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'HOME' }, { id: 'game', label: 'GAME' }, { id: 'score', label: 'SCORE' }, { id: 'nineteen', label: '19번 홀' }, { id: 'my', label: 'MY GOLF' },
@@ -24,6 +25,7 @@ export default function App() {
   const [{ tab, sub }, setRoute] = useState(readHash);
   const [msg, setMsg] = useState<string | null>(null);
 
+  useEffect(() => { applyPrefs(loadPrefs()); return watchSystemTheme(loadPrefs); }, []);
   // 숫자 칸을 누르면 기존 값이 통째로 선택되어 바로 새 숫자를 칠 수 있게
   useEffect(() => {
     const onFocus = (e: FocusEvent) => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SavedRound } from './store';
 import type { compute } from '../engine/engine';
 import { G, playerName, ranking } from './common';
+import { roundMvp } from '../lib/stats';
 
 type Res = ReturnType<typeof compute>;
 
@@ -31,6 +32,7 @@ const CONFETTI = Array.from({ length: 28 }, (_, i) => i);
 export function Ceremony({ r, res, onClose }: { r: SavedRound; res: Res; onClose: () => void }) {
   const d = ceremonyData(r, res);
   const names = d.winners.map((id) => playerName(r, id)).join(' · ');
+  const mvp = roundMvp(r, res);
   return (
     <div className="ceremony" role="dialog" aria-label="시상식" onClick={onClose}>
       <div className="rays" aria-hidden />
@@ -44,6 +46,7 @@ export function Ceremony({ r, res, onClose }: { r: SavedRound; res: Res; onClose
         <div className="crun">
           {d.runners.slice(0, 3).map((t, i) => <span key={i}>{d.kind === 'team' ? (d.tie ? '공동 · ' : 'VS · ') : ['🥈 ', '🥉 ', '4위 '][i]}{t.map((id) => playerName(r, id)).join(' · ')} {d.kind === 'team' ? G(d.runGold) : G(res.balances[t[0]] ?? 0)}</span>)}
         </div>
+        {mvp && <div className="cmvp">⭐ 오늘의 MVP · {mvp.name}</div>}
         <button className="btn gold cclose" onClick={onClose}>결과 자세히 보기</button>
       </div>
     </div>

@@ -1,20 +1,38 @@
 /*
-VOICE: 프리미엄 골프 클럽 라운지의 차분함 + 스코어보드의 또렷함. 카지노 연출 없음.
-IDEA: 클럽하우스 스코어카드 — 아이보리 카드지, 딥 그린 가죽 커버, 샴페인 골드 각인.
-PICTURE: 라운딩 중엔 거대한 타수 숫자 줄 자체가 그림. 홈은 그린 위 깃발과 19번 홀 조명.
-COLOUR/TYPE: 딥 포레스트 그린 #0F3D2E, 아이보리 #F7F2E6, 샴페인 골드 #C9A96E, 차콜 #232625, 화이트. Noto Sans KR + 숫자 Outfit.
-LAYOUT: 한 손 조작 세로 1열, 하단 고정 5탭, 56px 이상 터치 영역, 햇빛 가독성 높은 대비.
+GOLF MATE 3 — Premium Golf Social Club 디자인 시스템 (2026-12)
+테마: Outdoor Light(햇빛 아래 고대비, 기본) / Premium Dark Green. 자동은 기기 설정을 따름.
+색: 딥 포레스트 그린 · 차콜 · 라임 그린(주요 행동) · 샴페인 골드(보상·우승).
+간격: 4dp 단위(--s1~--s8). 터치: 최소 48dp. 숫자: Outfit tabular.
+색만으로 정보를 전달하지 않는다 — 부호(+/−), ▲▼, 아이콘, 글자를 함께 쓴다.
 */
 :root {
   color-scheme: light dark;
-  --green: #0f3d2e; --green2: #17543f; --gold: #c9a96e; --gold2: #a88a4f;
-  --bg: light-dark(#f7f2e6, #0c1512); --card: light-dark(#ffffff, #15211d); --ink: light-dark(#1b1e1d, #f2eee4);
-  --mute: light-dark(#5d6461, #a9b2ad); --line: light-dark(#e3dccb, #2a3833); --soft: light-dark(#efe8d6, #1b2a25);
-  --good: light-dark(#17703f, #6fd39b); --bad: light-dark(#b3261e, #ff8a80); --warn: light-dark(#8a5a00, #f3c15b);
+  /* 브랜드 원색 */
+  --forest: #0f3b2a; --forest2: #17543c; --charcoal: #141a17; --lime: #c5f04a; --lime-d: #557a00; --champagne: #d6bd86;
+  /* 의미 토큰(테마별) */
+  --bg: light-dark(#f1f3ee, #09110d);
+  --card: light-dark(#ffffff, #111b16);
+  --card2: light-dark(#f7f8f4, #16231c);
+  --ink: light-dark(#0b120e, #eef3ea);
+  --mute: light-dark(#4a5550, #9fb0a6);
+  --line: light-dark(#d5dbd1, #233229);
+  --soft: light-dark(#e7ebe2, #18261f);
+  --green: light-dark(#0f3b2a, #1b4d38);
+  --green2: light-dark(#17543c, #236046);
+  --gold: light-dark(#c8a869, #d6bd86); --gold2: light-dark(#94743a, #b89b5e);
+  --pri: light-dark(#0f3b2a, #c5f04a); --on-pri: light-dark(#ffffff, #0a120e);
+  --acc: light-dark(#557a00, #c5f04a);
+  --good: light-dark(#0e6b3b, #7fe0a6); --bad: light-dark(#b42318, #ff8f85); --warn: light-dark(#8a5a00, #f2c35b);
+  --top: light-dark(#0f3b2a, #0c1712);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  --r1: 10px; --r2: 14px; --r3: 20px; --r4: 28px;
+  --shadow: light-dark(0 1px 2px #0b120e14, 0 1px 0 #ffffff08);
+  --fs: 16px;
 }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+:root[data-text=large] { --fs: 18px }
 * { box-sizing: border-box; min-width: 0 }
-html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'Noto Sans KR', system-ui, -apple-system, sans-serif; overflow-x: clip; -webkit-tap-highlight-color: transparent }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs)/1.5 'Noto Sans KR', system-ui, -apple-system, sans-serif; letter-spacing: -.01em; overflow-x: clip; -webkit-tap-highlight-color: transparent }
 button, input, select, textarea { font: inherit; color: inherit }
 .num { font-family: 'Outfit', 'Noto Sans KR', system-ui, sans-serif; font-variant-numeric: tabular-nums }
 .app { max-width: 560px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(84px + env(safe-area-inset-bottom)) }
@@ -318,3 +336,112 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .carlist { display: grid; gap: 8px; margin: 6px 0 } .carrow { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 12px }
 .carsum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 } .carsum b { font-size: 22px; color: var(--green) }
 .carsum .mstep { display: inline-flex; gap: 6px } .carsum .mstep button { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 20px }
+
+/* ═════════ GOLF MATE 3 디자인 레이어 (기존 클래스 재해석) ═════════ */
+.top { background: var(--top); color: #f4f6ef; min-height: 56px }
+.top .brand { color: var(--champagne) } :root[data-theme=dark] .top .brand { color: var(--lime) }
+.top button { border-radius: 999px; min-height: 40px; border-color: #ffffff33 }
+.wrap { padding: var(--s4) var(--s4) var(--s6); gap: var(--s3) }
+.card { border-radius: var(--r3); box-shadow: var(--shadow); padding: var(--s4) }
+.card h2 { font-size: 18px; font-weight: 800; letter-spacing: -.02em }
+.btn { border-radius: var(--r2); font-weight: 700; transition: transform .12s ease, background-color .2s }
+.btn:active { transform: scale(.98) }
+.btn.primary { background: var(--pri); color: var(--on-pri); border-color: var(--pri) }
+.btn.gold { background: var(--champagne); color: #1d1708; border-color: var(--champagne) }
+.btn.big { border-radius: var(--r3); min-height: 60px; font-size: 18px }
+.chip { min-height: 44px; border-color: var(--line); font-weight: 600 }
+.chip.on { background: var(--pri); color: var(--on-pri); border-color: var(--pri) }
+.chip.on::before { content: '✓'; font-weight: 800; margin-right: 2px }
+.step.on { background: var(--pri); color: var(--on-pri); border-color: var(--pri) }
+.step.done { border-color: var(--acc); color: var(--acc) }
+input[type=text], input[type=number], input[type=search], input[type=date], select, textarea { border-radius: var(--r2); background: var(--card2); border-color: var(--line); color: var(--ink) }
+input[type=date] { width: 100%; min-height: 48px; padding: 0 12px; font-size: 16px; border: 1px solid var(--line) }
+.check input { accent-color: var(--acc) }
+.li { border-radius: var(--r2); box-shadow: var(--shadow) }
+.badge { background: var(--soft) }
+:root[data-theme=dark] .badge.v-sourced, :root[data-theme=dark] .badge.v-official { background: #1f3a2c; color: #a6e6c0 }
+:root[data-theme=dark] .badge.v-kr-unverified { background: #3a2e14; color: #f2c35b } :root[data-theme=dark] .badge.v-common { background: #232a45; color: #b9c3ff }
+/* 하단 내비: Material 3 활성 표시(알약) */
+.nav { background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px) }
+.nav button { min-height: 68px; font-size: 11.5px; letter-spacing: .01em }
+.nav button svg { width: 56px; height: 30px; padding: 3px 16px; border-radius: 999px; transition: background-color .2s }
+.nav button.on { color: var(--ink) } .nav button.on svg { background: color-mix(in srgb, var(--pri) 18%, transparent); color: var(--acc) }
+:root[data-theme=dark] .nav button.on { color: var(--lime) }
+/* 라운딩 상단 */
+.holebar { background: var(--top) } .holebar .h b { font-size: 32px; letter-spacing: -.02em } .holebar .h span { color: var(--champagne) }
+.holebar button { border-radius: 999px; background: #ffffff12 }
+.holebar .nexth { display: block; font-size: 11px; color: #ffffffb0; margin-top: 2px }
+.teambar { background: var(--top) }
+.status { background: var(--card2); border-bottom: 1px solid var(--line) }
+.status .pill { font-weight: 700 } .status .pill .mv { margin-left: 4px; font-size: 11px }
+.status .pill.up { animation: rankup .6s ease-out; border-color: var(--good) } .status .pill.down { animation: rankdown .6s ease-out }
+@keyframes rankup { 0% { transform: translateY(8px); background: color-mix(in srgb, var(--good) 30%, var(--card)) } 100% { transform: none } }
+@keyframes rankdown { 0% { transform: translateY(-8px); background: color-mix(in srgb, var(--bad) 20%, var(--card)) } 100% { transform: none } }
+.prow { border-radius: var(--r3); box-shadow: inset 0 4px 0 var(--pc, transparent), var(--shadow) }
+.step-btn { border-radius: var(--r2); background: var(--soft); min-height: 68px }
+.bigscore b { font-size: 60px; letter-spacing: -.03em }
+.sn-birdie::before { content: '○ ' } .sn-bogey::before { content: '□ ' } .sn-worse::before { content: '▣ ' }
+.foot-actions .btn.primary { min-height: 60px; font-size: 18px }
+.teamchange { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r2); background: color-mix(in srgb, var(--champagne) 25%, var(--card)); border: 1px solid var(--champagne); font-weight: 700; animation: tchange .5s cubic-bezier(.2,1.2,.4,1) }
+@keyframes tchange { from { transform: translateX(-24px); opacity: 0 } }
+/* 결과·MVP */
+.podium > div { background: var(--green) } .podium > .p1 { background: linear-gradient(var(--champagne), var(--gold2)) }
+.mvpcard { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center }
+.mvpcard .star { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: radial-gradient(circle at 35% 30%, #fff3c4, var(--champagne) 60%, var(--gold2)) }
+.hilist { display: grid; gap: 8px } .hirow { display: grid; gap: 4px } .hirow .hb { justify-self: start }
+.ceremony .cmvp { margin-top: 10px; font-size: 15px; color: #f7d774; font-weight: 800; animation: cup .35s .55s ease-out both }
+/* 홈 대시보드 */
+.dash { display: grid; gap: var(--s3) }
+.dhead { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--s4) + env(safe-area-inset-top)) var(--s4) var(--s2); background: var(--top); color: #f4f6ef }
+.dhead .brand { font-family: 'Outfit', sans-serif; font-weight: 700; letter-spacing: .04em; color: var(--champagne) } :root[data-theme=dark] .dhead .brand { color: var(--lime) }
+.dhead .ibtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #ffffff2a; background: #ffffff10; color: #fff; display: grid; place-items: center }
+.dhead .ibtn svg { width: 22px; height: 22px }
+.dhero { background: var(--top); color: #f4f6ef; padding: var(--s2) var(--s4) var(--s6); border-radius: 0 0 var(--r4) var(--r4) }
+.dhero h1 { font-size: 26px; line-height: 1.25; margin: 4px 0 var(--s3); letter-spacing: -.03em }
+.dhero .sub { color: #d9e2d7; font-size: 14px }
+.livecard { background: #ffffff0f; border: 1px solid #ffffff22; border-radius: var(--r3); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); margin-bottom: var(--s3) }
+.livecard .lrow { display: flex; justify-content: space-between; align-items: baseline }
+.livecard .lhole { font-size: 40px; font-weight: 800; line-height: 1 } .livecard .lhole small { font-size: 16px; opacity: .7 }
+.livecard .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--lime); letter-spacing: .08em }
+.livecard .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: blink 1.2s infinite }
+@keyframes blink { 50% { opacity: .25 } }
+.livecard .prog { height: 6px; border-radius: 3px; background: #ffffff22; overflow: hidden } .livecard .prog i { display: block; height: 100%; background: var(--lime) }
+.cta { width: 100%; min-height: 64px; border: 0; border-radius: var(--r3); background: var(--lime); color: #0a120e; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer }
+.cta:active { transform: scale(.98) } .cta.sec { background: transparent; color: #f4f6ef; border: 1px solid #ffffff40; min-height: 52px; font-size: 16px; margin-top: var(--s2) }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s3) var(--s2); text-align: center; box-shadow: var(--shadow) }
+.kpi b { display: block; font-size: 24px; line-height: 1.1; letter-spacing: -.02em } .kpi span { font-size: 11.5px; color: var(--mute) }
+.trend svg { width: 100%; height: 96px; display: block } .trend .tl { stroke: var(--acc); stroke-width: 2.5; fill: none } .trend .ta { fill: color-mix(in srgb, var(--acc) 14%, transparent) }
+.trend .tp { fill: var(--card); stroke: var(--acc); stroke-width: 2 }
+.qgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) }
+.qbtn { display: grid; justify-items: center; gap: 6px; padding: var(--s3) 2px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 700; cursor: pointer; min-height: 84px; text-align: center }
+.qbtn .qi { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--acc) 14%, var(--card)); color: var(--acc) }
+.qbtn .qi svg { width: 22px; height: 22px } .qbtn:disabled { opacity: .45 }
+.rcard { display: grid; grid-template-columns: 52px 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--card); width: 100%; text-align: left; color: var(--ink); cursor: pointer }
+.rcard .rdate { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--soft); font-weight: 800; line-height: 1.05; font-size: 18px } .rcard .rdate small { font-size: 11px; font-weight: 600; color: var(--mute) }
+.sectit { display: flex; justify-content: space-between; align-items: baseline; margin: var(--s2) 2px 0 } .sectit h2 { font-size: 17px; margin: 0 } .sectit button { border: 0; background: none; color: var(--acc); font-weight: 700; min-height: 40px }
+/* 기록·배지 */
+.achgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s2) }
+.ach { display: grid; justify-items: center; gap: 2px; padding: var(--s3) 4px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--card2); text-align: center }
+.ach .ai { font-size: 30px; line-height: 1.1 } .ach b { font-size: 13px } .ach small { font-size: 11px; color: var(--mute) }
+.ach.off { opacity: .5 } .ach.off .ai { filter: grayscale(1) } .ach.on { border-color: var(--champagne); background: color-mix(in srgb, var(--champagne) 16%, var(--card)) }
+.rankrow { display: grid; grid-template-columns: 36px 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--line) }
+.rankrow .rk { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--soft) }
+.rankrow:nth-child(1) .rk { background: var(--champagne); color: #1d1708 }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--soft) }
+.seg button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; font-weight: 700; color: var(--mute); cursor: pointer }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow) }
+/* 애니메이션 줄이기 설정 */
+:root[data-motion=reduce] *, :root[data-motion=reduce] *::before, :root[data-motion=reduce] *::after { animation: none !important; transition: none !important }
+/* 태블릿·폴드·갤럭시탭 */
+@media (min-width: 720px) {
+  .app { max-width: 920px } .nav .in { max-width: 920px } .modal .sheet { max-width: 720px }
+  .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) } .qgrid { grid-template-columns: repeat(8, minmax(0, 1fr)) }
+  .playgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); align-items: start }
+  .dhero h1 { font-size: 32px }
+}
+@media (max-width: 360px) { .kpis, .qgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.cta svg { width: 22px; height: 22px; flex: none; fill: currentColor }
+.dash { gap: 0 } .dash > .wrap { padding-top: var(--s4) }
+.sectit:first-child { margin-top: 0 }

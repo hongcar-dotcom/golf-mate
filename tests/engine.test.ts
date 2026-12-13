@@ -547,3 +547,24 @@ describe('2:2 누적 팀 점수판', () => {
     expect(teamBoard(HOLES, data.inputs, res.teamsByHole, res.reports, res.balances)!.fixed).toBe(false);
   });
 });
+
+import { playerStats, achievements, roundMvp, personalHighlights } from '../src/lib/stats';
+describe('개인 통계·배지·MVP', () => {
+  const mk = (id: string, over: Record<number, number[]>, t: number) => ({ id, status: 'done', startedAt: t, createdAt: t, config: composeGames(['skins'], { players: FOUR, holes: HOLES, seed: 's' }), data: mkRound(over) });
+  it('18홀 완주 통계·연승·배지', () => {
+    const p1 = HOLES[0].par;
+    const rs = [mk('r1', { 1: [p1 - 1, p1, p1, p1] }, 1), mk('r2', { 1: [p1 - 2, p1, p1, p1] }, 2), mk('r3', {}, 3)];
+    const st = playerStats(rs);
+    const a = st.find((s) => s.name === 'A')!;
+    expect(a.rounds).toBe(3); expect(a.full).toBe(3);
+    const par = HOLES.reduce((s, h) => s + h.par, 0);
+    expect(a.best).toBe(par - 2); expect(a.birdies).toBe(1); expect(a.eagles).toBe(1);
+    expect(a.wins).toBe(3); expect(a.bestWinStreak).toBe(3); // r3 전원 동률 → 공동 1위
+    const ach = achievements(a);
+    expect(ach.find((x) => x.id === 'eagle')!.got).toBe(true);
+    expect(ach.find((x) => x.id === 'win3')!.got).toBe(true);
+    expect(ach.find((x) => x.id === 'r10')!.progress).toBe('3/10');
+    const mvp = roundMvp(rs[1]); expect(mvp?.id).toBe('A');
+    expect(personalHighlights(rs[1].data, 'A')[0].badge.text).toContain('이글');
+  });
+});

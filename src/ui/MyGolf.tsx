@@ -5,11 +5,84 @@ import { compute } from '../engine/engine';
 import { GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { RULE_PRESETS } from '../lib/rules';
 import { newDraft } from './rounds';
+import { playerStats, achievements, guessMe } from '../lib/stats';
+import { loadPrefs, savePrefs, type UiPrefs } from './prefs';
+
+function StatsTab() {
+  const { state } = useApp();
+  const stats = useMemo(() => playerStats(state.rounds), [state.rounds]);
+  const [who, setWho] = useState(() => guessMe(stats)?.name ?? '');
+  const s = stats.find((x) => x.name === who) ?? stats[0];
+  if (!s) return <div className="card mute">완료된 라운딩이 생기면 개인 기록·업적 배지·랭킹이 쌓입니다.</div>;
+  const ach = achievements(s);
+  const got = ach.filter((a) => a.got).length;
+  const ranks: [string, string, (x: typeof s) => number, (x: typeof s) => string][] = [
+    ['gold', '누적 GOLD', (x) => x.goldNet, (x) => `${x.goldNet >= 0 ? '+' : ''}${G(x.goldNet)}`],
+    ['avg', '평균 타수(18홀)', (x) => (x.avg == null ? -999 : -x.avg), (x) => (x.avg == null ? '–' : `${x.avg}타`)],
+    ['birdie', '버디 수', (x) => x.birdies, (x) => `${x.birdies}개`],
+  ];
+  return (
+    <>
+      <div className="card">
+        <label className="small mute" htmlFor="who">골퍼 선택</label>
+        <select id="who" value={s.name} onChange={(e) => setWho(e.target.value)}>{stats.map((x) => <option key={x.name}>{x.name}</option>)}</select>
+        <div className="kpis num" style={{ marginTop: 12 }}>
+          <div className="kpi"><b>{s.rounds}</b><span>라운딩</span></div>
+          <div className="kpi"><b>{s.avg ?? '–'}</b><span>평균 타수</span></div>
+          <div className="kpi"><b>{s.best ?? '–'}</b><span>베스트</span></div>
+          <div className="kpi"><b>{s.wins}</b><span>우승</span></div>
+          <div className="kpi"><b>{s.birdies}</b><span>버디</span></div>
+          <div className="kpi"><b>{s.eagles}</b><span>이글</span></div>
+          <div className="kpi"><b>{s.mvps}</b><span>MVP</span></div>
+          <div className="kpi"><b>{s.goldNet >= 0 ? '+' : ''}{s.goldNet}</b><span>누적 GOLD</span></div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>업적 배지 <span className="small mute num">{got}/{ach.length}</span></h2>
+        <div className="achgrid">
+          {ach.map((a) => <div key={a.id} className={`ach ${a.got ? 'on' : 'off'}`} aria-label={`${a.title} ${a.got ? '획득' : '미획득'}`}>
+            <span className="ai" aria-hidden="true">{a.icon}</span><b>{a.title}</b><small>{a.got ? '✓ 획득' : a.progress ?? a.desc}</small>
+          </div>)}
+        </div>
+      </div>
+      {ranks.map(([k, title, key, fmt]) => (
+        <div key={k} className="card">
+          <h2>🏅 {title} 랭킹</h2>
+          {stats.slice().sort((a, b) => key(b) - key(a)).slice(0, 5).map((x, i) => (
+            <div key={x.name} className="rankrow num"><span className="rk">{i + 1}</span><span><b>{x.name}</b> <span className="small mute">{x.rounds}경기</span></span><b>{fmt(x)}</b></div>
+          ))}
+        </div>
+      ))}
+      <p className="small mute">같은 이름은 같은 사람으로 합산합니다. 평균·베스트는 18홀을 모두 친 경기만 계산합니다. GOLD는 가상 점수입니다.</p>
+    </>
+  );
+}
+
+function Settings() {
+  const [p, setP] = useState<UiPrefs>(loadPrefs);
+  const set = (q: Partial<UiPrefs>) => { const n = { ...p, ...q }; setP(n); savePrefs(n); };
+  const Seg = <K extends keyof UiPrefs>({ k, opts }: { k: K; opts: [UiPrefs[K], string][] }) => (
+    <div className="seg" role="radiogroup">{opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={p[k] === v} className={p[k] === v ? 'on' : ''} onClick={() => set({ [k]: v } as Partial<UiPrefs>)}>{l}</button>)}</div>
+  );
+  return (
+    <>
+      <div className="card"><h2>테마</h2>
+        <Seg k="theme" opts={[['auto', '자동'], ['light', '☀️ 야외 라이트'], ['dark', '🌙 다크 그린']]} />
+        <p className="small mute">햇빛 아래에서는 '야외 라이트'가 가장 잘 보입니다. 자동은 휴대폰 설정을 따릅니다.</p>
+      </div>
+      <div className="card"><h2>글자 크기</h2><Seg k="text" opts={[['normal', '보통'], ['large', '크게']]} /></div>
+      <div className="card"><h2>애니메이션</h2><Seg k="motion" opts={[['auto', '켜기'], ['reduce', '줄이기']]} />
+        <p className="small mute">줄이면 버디 축하·시상식·순위 변동 효과가 움직임 없이 표시됩니다.</p>
+      </div>
+      <p className="small mute">화면 설정은 이 기기에만 저장되며 경기 기록과는 별도입니다.</p>
+    </>
+  );
+}
 
 export default function MyGolf() {
   const { sub, go } = useApp();
   const tab = sub || 'history';
-  const tabs: [string, string][] = [['history', '지난 경기'], ['groups', '우리 모임'], ['friends', '골프 친구'], ['courses', '골프장'], ['data', '데이터·개인정보']];
+  const tabs: [string, string][] = [['history', '지난 경기'], ['stats', '기록·배지'], ['groups', '우리 모임'], ['friends', '골프 친구'], ['courses', '골프장'], ['data', '데이터·개인정보'], ['settings', '화면 설정']];
   return (
     <>
       <header className="top"><h1>MY GOLF</h1></header>
@@ -20,6 +93,8 @@ export default function MyGolf() {
         {tab === 'friends' && <Friends />}
         {tab === 'courses' && <Courses />}
         {tab === 'data' && <Data />}
+        {tab === 'stats' && <StatsTab />}
+        {tab === 'settings' && <Settings />}
       </div>
     </>
   );

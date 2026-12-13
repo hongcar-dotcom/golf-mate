@@ -77,6 +77,18 @@ export default function Play({ round: r }: { round: SavedRound }) {
   }, [r.data.inputs, h]); // eslint-disable-line
   const hl = useMemo(() => holeHighlights(r.data.players, holes, liveInputs), [r.data.players, holes, liveInputs]);
   const board = useMemo(() => teamBoard(holes, r.data.inputs, res.teamsByHole, res.reports, res.balances, preview.teamsByHole[h]), [holes, r.data.inputs, res, preview, h]);
+  // 순위 변동: 직전 계산 홀 기준 ▲▼
+  const prevRank = useMemo(() => {
+    const ids = active.map((p) => p.id);
+    const prev = res.history.length >= 2 ? res.history[res.history.length - 2].balances : null;
+    if (!prev) return null;
+    const o = ids.slice().sort((a, b) => (prev[b] ?? 0) - (prev[a] ?? 0));
+    return Object.fromEntries(o.map((id, i) => [id, i]));
+  }, [res]); // eslint-disable-line
+  const prevTeams = hIdx > 0 ? preview.teamsByHole[holes[hIdx - 1].number] : undefined;
+  const teamKey = (t?: [string[], string[]]) => (t ? t.map((x) => x.slice().sort().join('+')).sort().join('|') : '');
+  const teamChanged = !!teams && !!prevTeams && teamKey(teams) !== teamKey(prevTeams);
+  const nextHole = holes[hIdx + 1];
   const carryNow = Object.values(res.reports.find((x) => x.hole === holes[hIdx - 1]?.number)?.carry ?? {}).reduce((a, b) => a + b, 0);
 
   function confirmAndNext() {
@@ -84,6 +96,14 @@ export default function Play({ round: r }: { round: SavedRound }) {
     const row = hl.byHole[h];
     const items = active.flatMap((p) => (row?.[p.id]?.badges ?? []).filter((b) => b.tier >= 2).map((b) => ({ name: p.name, b })))
       .sort((a, b) => b.b.tier - a.b.tier);
+    // 역전: 이번 홀 확정으로 단독 1위가 바뀌면 축하
+    const filled: RoundData = JSON.parse(JSON.stringify(r.data));
+    filled.inputs[h] ??= { scores: {} };
+    for (const p of active) filled.inputs[h].scores[p.id] ??= cur(p.id);
+    const after = compute(r.config, filled);
+    const lead = (b: Record<string, number>) => { const o = active.map((p) => p.id).sort((x, y) => (b[y] ?? 0) - (b[x] ?? 0)); return (b[o[0]] ?? 0) > (b[o[1]] ?? 0) ? o[0] : null; };
+    const before = lead(res.balances), now = lead(after.balances);
+    if (now && before && now !== before && res.computedThrough > 0) items.unshift({ name: playerName(r, now), b: { icon: '🔄', text: '역전! 단독 선두', tier: 3 } });
     if (items.length) setCele({ hole: h, items });
     if (hIdx === holes.length - 1) {
       dispatch({ t: 'patchRound', id: r.id, patch: { status: 'done' }, audit: '라운딩 종료' });
@@ -114,7 +134,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
       <div className="playtop">
       <div className="holebar">
         <button aria-label="이전 홀" disabled={hIdx === 0} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx - 1].number } })}>‹</button>
-        <div className="h"><b className="num">{h}번 홀{res.bapanByHole[h] || preview.bapanByHole[h] ? <span className="bapanmark" title={(res.bapanByHole[h] ?? preview.bapanByHole[h]).why.join(', ')}> 🔥배판 ×{(res.bapanByHole[h] ?? preview.bapanByHole[h]).mult}</span> : null}</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
+        <div className="h"><b className="num">{h}번 홀{res.bapanByHole[h] || preview.bapanByHole[h] ? <span className="bapanmark" title={(res.bapanByHole[h] ?? preview.bapanByHole[h]).why.join(', ')}> 🔥배판 ×{(res.bapanByHole[h] ?? preview.bapanByHole[h]).mult}</span> : null}</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span><span className="nexth">{nextHole ? `다음 ▸ ${nextHole.number}번 홀 PAR ${nextHole.par}` : '마지막 홀'} · {hIdx + 1}/{holes.length}</span></div>
         <button aria-label="다음 홀" disabled={hIdx === holes.length - 1 || !holeDone} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx + 1].number } })}>›</button>
       </div>
       {board && board.fixed && <TeamBar r={r} b={board} />}
@@ -122,7 +142,10 @@ export default function Play({ round: r }: { round: SavedRound }) {
       <div className="status num" aria-live="polite">
         {r.config.poolFunding === 'contribute' && <span className="pill">공동 풀 {G(pool)}{res.balances.EVENT_POOL ? ` · 이벤트 ${G(res.balances.EVENT_POOL)}` : ''}</span>}
         {carryNow > 0 && <span className="pill">이월 {G(carryNow)}</span>}
-        {ranking(res, active.map((p) => p.id)).map((pid, i) => <span key={pid} className="pill">{i + 1}. {playerName(r, pid)} {G(res.balances[pid])}</span>)}
+        {ranking(res, active.map((p) => p.id)).map((pid, i) => {
+          const mv = prevRank ? prevRank[pid] - i : 0;
+          return <span key={`${pid}-${i}`} className={`pill ${mv > 0 ? 'up' : mv < 0 ? 'down' : ''}`}>{i + 1}. {playerName(r, pid)} {G(res.balances[pid])}{mv !== 0 && <span className={`mv ${mv > 0 ? 'good' : 'bad'}`} aria-label={mv > 0 ? `${mv}계단 상승` : `${-mv}계단 하락`}>{mv > 0 ? `▲${mv}` : `▼${-mv}`}</span>}</span>;
+        })}
         <span className="pill">계산 {res.computedThrough}홀까지</span>
       </div>
       <div className="wrap">
@@ -131,6 +154,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
         </div>
 
         {view === 'input' && <>
+          {teamChanged && <div className="teamchange" key={`tc${h}`} role="status">🔀 팀 체인지! 이번 홀부터 새 팀입니다</div>}
           {teams && <div className="card small" style={{ padding: 10 }}><b>이번 홀 팀</b> · <span style={{ color: 'var(--green)' }}>{teams[0].map((id) => playerName(r, id)).join('+')}</span> vs <span style={{ color: 'var(--gold2)' }}>{teams[1].map((id) => playerName(r, id)).join('+')}</span></div>}
           {manual && active.length === 4 && <div className="card" style={{ padding: 10 }}>
             <b className="small">팀 직접 선택(좌탄우탄·롱기짤): {active[0].name}의 파트너</b>

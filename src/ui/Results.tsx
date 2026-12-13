@@ -9,6 +9,7 @@ import { CardsBox, WhyBox } from './Play';
 import { RuleCard } from './RuleCard';
 import { SettleShare } from './Betting';
 import { Ceremony, useCeremony } from './Ceremony';
+import { roundMvp, personalHighlights } from '../lib/stats';
 
 const COLORS = ['#0f3d2e', '#c9a96e', '#3f7cac', '#b3261e'];
 
@@ -18,6 +19,8 @@ export default function Results({ round: r }: { round: SavedRound }) {
   const awards = useMemo(() => makeAwards(r.data, res), [r.data, res]);
   const [tab, setTab] = useState<'result' | 'awards' | 'why' | 'cost'>('result');
   const cer = useCeremony(r);
+  const mvp = useMemo(() => roundMvp(r, res), [r, res]);
+  const hls = useMemo(() => r.data.players.map((p) => ({ p, list: personalHighlights(r.data, p.id, 3) })), [r.data]);
   const order = ranking(res, r.data.players.map((p) => p.id));
   const front = (pid: string) => r.data.holes.slice(0, 9).reduce((s, h) => s + (r.data.inputs[h.number]?.scores[pid]?.strokes ?? 0), 0);
   const back = (pid: string) => r.data.holes.slice(9).reduce((s, h) => s + (r.data.inputs[h.number]?.scores[pid]?.strokes ?? 0), 0);
@@ -54,6 +57,16 @@ export default function Results({ round: r }: { round: SavedRound }) {
             <button className="btn gold" style={{ width: '100%', marginTop: 8 }} onClick={cer.open}>🏆 시상식 다시 보기</button>
             <p className="small mute" style={{ marginBottom: 0 }}>{r.rules.official ? '공식 규칙 기반 기록' : '친목 특례 적용 기록'} · 게임 규칙 v{r.config.ruleVersion} · 룰 v{r.rules.version}</p>
           </div>
+          {mvp && <div className="card mvpcard">
+            <span className="star" aria-hidden="true">⭐</span>
+            <span><span className="small mute">오늘의 MVP</span><br /><b style={{ fontSize: 22 }}>{mvp.name}</b><br /><span className="small mute">화려한 기록과 GOLD 성적을 합산해 선정</span></span>
+          </div>}
+          {hls.some((x) => x.list.length) && <div className="card">
+            <h2>✨ 개인 하이라이트</h2>
+            <div className="hilist">{hls.map(({ p, list }) => <div key={p.id} className="hirow"><b>{p.name}</b>
+              {list.length ? <div className="row">{list.map((x, i) => <span key={i} className={`hb t${x.badge.tier}`}>{x.badge.icon} {x.hole}번 {x.badge.text}</span>)}</div> : <span className="small mute">다음 라운딩의 주인공!</span>}
+            </div>)}</div>
+          </div>}
           <div className="card">
             <h2>최종 성적</h2>
             <div className="scroll"><table className="t num"><thead><tr><th>참가자</th><th>타수</th><th>전반</th><th>후반</th><th>네트</th><th>GOLD</th><th>오늘</th></tr></thead><tbody>
