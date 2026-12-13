@@ -29,6 +29,7 @@ export function holeHighlights(players: Player[], holes: HoleInfo[], inputs: Rec
     run[p.id] = { par: 0, birdie: 0, prevBad: false, stop: false };
   }
   let firstBirdie = false;
+  const firstPar: Record<string, boolean> = {};
   for (const h of holes) {
     const row: Record<string, PlayerHole> = {};
     for (const p of players) {
@@ -48,6 +49,7 @@ export function holeHighlights(players: Player[], holes: HoleInfo[], inputs: Rec
       if (st.par === 5) { badges.push({ icon: '🏅', text: '올림픽! 5연속 파', tier: 3 }); sm.olympic++; }
       if (st.par >= 6) badges.push({ icon: '🚀', text: `${st.par}연속 파 행진`, tier: 3 });
       if (st.birdie >= 2) badges.push({ icon: '🐦', text: `줄버디 ${st.birdie}연속!`, tier: 3 });
+      if (d <= 0 && !firstPar[p.id]) { firstPar[p.id] = true; if (d === 0) badges.push({ icon: '🎉', text: '오늘의 첫 파!', tier: 2 }); }
       if (d <= -1 && st.prevBad) badges.push({ icon: '↩️', text: '바운스 백(보기 뒤 버디)', tier: 2 });
       st.prevBad = d >= 1;
       row[p.id] = { strokes: g, d, parRun: st.par, birdieRun: st.birdie, badges };
@@ -77,4 +79,35 @@ export function headline(players: Player[], row: Record<string, PlayerHole> | un
     for (const b of ph.badges) if (b.tier >= 2 && (!best || b.tier > best.tier)) best = { tier: b.tier, text: `${b.icon} ${p.name} ${b.text}` };
   }
   return best?.text ?? null;
+}
+
+export interface TeamBoard { teams: [string[], string[]]; strokes: [number, number]; wins: [number, number]; halves: number; holes: number; gold: [number, number]; fixed: boolean }
+
+/** 2:2 누적 점수판: 계산된 홀까지 팀 누적 타수, 홀 매치 승·무(그 홀 팀 GOLD 증감으로 판정), 팀 GOLD 합계.
+ *  팀이 홀마다 바뀌면(교체·뽑기) fixed=false — 누적 타수·승수 대신 이번 홀 팀만 의미가 있음 */
+export function teamBoard(
+  holes: HoleInfo[], inputs: Record<number, HoleInput>, teamsByHole: Record<number, [string[], string[]]>,
+  reports: { hole: number; deltas: Record<string, number> }[], balances: Record<string, number>, current?: [string[], string[]],
+): TeamBoard | null {
+  const key = (t: [string[], string[]]) => [t[0].slice().sort().join(','), t[1].slice().sort().join(',')].sort().join('|');
+  const done = reports.map((r) => r.hole).filter((h) => teamsByHole[h]);
+  const base = current ?? (done.length ? teamsByHole[done[done.length - 1]] : undefined);
+  if (!base || base[0].length !== 2 || base[1].length !== 2) return null;
+  const fixed = done.every((h) => key(teamsByHole[h]) === key(base));
+  const inA = (id: string) => base[0].includes(id);
+  const strokes: [number, number] = [0, 0], wins: [number, number] = [0, 0];
+  let halves = 0;
+  for (const h of holes) {
+    const rep = reports.find((r) => r.hole === h.number);
+    if (!rep || !teamsByHole[h.number]) continue;
+    const t = teamsByHole[h.number];
+    const sum = (ids: string[]) => ids.reduce((s, id) => s + (rep.deltas[id] ?? 0), 0);
+    for (const id of [...base[0], ...base[1]]) strokes[inA(id) ? 0 : 1] += inputs[h.number]?.scores[id]?.strokes ?? 0;
+    const a = sum(t[0]), b = sum(t[1]);
+    // 이 홀의 팀이 기준 팀과 같은 방향인지(교체 게임에서도 A팀=첫 번째 팀 기준)
+    const same = t[0].every(inA);
+    if (Math.abs(a - b) < 1e-9) halves++; else if ((a > b) === same) wins[0]++; else wins[1]++;
+  }
+  const gold: [number, number] = [base[0].reduce((s, id) => s + (balances[id] ?? 0), 0), base[1].reduce((s, id) => s + (balances[id] ?? 0), 0)];
+  return { teams: base, strokes, wins, halves, holes: done.length, gold, fixed };
 }

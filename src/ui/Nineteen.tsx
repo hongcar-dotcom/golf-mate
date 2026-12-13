@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from './common';
-import { AREA_LABEL, FOOD_FILTERS, VENUE_FILTERS, TRANSPORT_LABEL, buildQuery, mapLinks, transportAdvice, getLocation, type Area, type Transport } from '../lib/nineteen';
+import { AREA_LABEL, FOOD_GROUPS, FOOD_FILTERS, VENUE_FILTERS, ANY, TRANSPORT_LABEL, buildQuery, mapLinks, transportAdvice, getLocation, randomFood, carCount, unassigned, type Area, type Transport, type CarPlan } from '../lib/nineteen';
 
 export default function Nineteen() {
   const { state, dispatch } = useApp();
@@ -19,7 +19,21 @@ export default function Nineteen() {
   const [newRegular, setNewRegular] = useState('');
   const q = buildQuery({ area, courseName: course, waypoint, seoulArea: seoul, foods, venue });
   const adv = transportAdvice(drinking, mode);
-  const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  // '상관없음'은 다른 선택과 함께 쓰지 않음
+  const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(v === ANY ? (arr.includes(ANY) ? [] : [ANY]) : arr.includes(v) ? arr.filter((x) => x !== v) : [...arr.filter((x) => x !== ANY), v]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [spin, setSpin] = useState(0);
+  const roll = () => { const f = randomFood(Math.random, picked ?? undefined); setPicked(f); setFoods([f]); setSpin((x) => x + 1); };
+  const allOn = foods.length >= FOOD_FILTERS.length;
+  // 귀가 차량
+  const players = recent?.data.players ?? [];
+  const cars: Record<string, CarPlan> = recent?.cars ?? {};
+  const setCar = (pid: string, p: Partial<CarPlan>) => recent && dispatch({ t: 'patchRound', id: recent.id, patch: { cars: { ...cars, [pid]: { ...(cars[pid] ?? { drive: false }), ...p } } } });
+  const auto = carCount(cars);
+  const total = recent?.carTotal ?? auto;
+  const setTotal = (n: number | null) => recent && dispatch({ t: 'patchRound', id: recent.id, patch: { carTotal: n } });
+  const [localCars, setLocalCars] = useState(1);
+  const left = unassigned(players.map((p) => p.id), cars);
 
   return (
     <>
@@ -49,7 +63,18 @@ export default function Nineteen() {
         </div>
         <div className="card">
           <h2>무엇을 먹을까요</h2>
-          <div className="events">{FOOD_FILTERS.map((f) => <button key={f} className={`chip ${foods.includes(f) ? 'on' : ''}`} onClick={() => toggle(foods, f, setFoods)}>{f}</button>)}</div>
+          <div className="row wrap" style={{ gap: 6, marginBottom: 8 }}>
+            <button className="btn sm primary" onClick={roll}>🎲 랜덤으로 골라 줘</button>
+            <button className={`chip ${allOn ? 'on' : ''}`} onClick={() => setFoods(allOn ? [] : [...FOOD_FILTERS])}>전체 다 좋아요</button>
+            <button className={`chip ${foods.includes(ANY) ? 'on' : ''}`} onClick={() => toggle(foods, ANY, setFoods)}>상관없음</button>
+          </div>
+          {picked && <div key={spin} className="foodpick">오늘의 메뉴는… <b>{picked}</b>! <span className="small mute">(마음에 안 들면 한 번 더)</span></div>}
+          {FOOD_GROUPS.map((g) => <div key={g.title} style={{ marginBottom: 6 }}>
+            <div className="small mute" style={{ margin: '4px 0' }}>{g.title}</div>
+            <div className="events">{g.items.map((f) => <button key={f} className={`chip ${foods.includes(f) || allOn ? 'on' : ''}`} onClick={() => toggle(allOn ? [] : foods, f, setFoods)}>{f}</button>)}</div>
+          </div>)}
+          {(allOn || foods.includes(ANY)) && <p className="small mute" style={{ margin: '4px 0' }}>메뉴 상관없이 "맛집"으로 찾아요.</p>}
+          {!allOn && foods.length > 3 && <p className="small mute" style={{ margin: '4px 0' }}>검색어에는 앞의 3개만 넣어요({foods.slice(0, 3).join(', ')}).</p>}
           <h3>분위기·편의</h3>
           <div className="events">{VENUE_FILTERS.map((f) => <button key={f} className={`chip ${venue.includes(f) ? 'on' : ''}`} onClick={() => toggle(venue, f, setVenue)}>{f}</button>)}</div>
           <label className="f" style={{ marginTop: 8 }}>1인 예산(원, 참고용)<input type="number" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="예: 50000" /></label>
@@ -70,7 +95,33 @@ export default function Nineteen() {
           <div className="events">{(Object.keys(TRANSPORT_LABEL) as Transport[]).map((t) => <button key={t} className={`chip ${mode === t ? 'on' : ''}`} onClick={() => setMode(t)}>{TRANSPORT_LABEL[t]}</button>)}</div>
           <p className={`small ${adv.ok ? '' : 'bad'}`} style={{ fontWeight: adv.ok ? 400 : 700 }}>{adv.text}</p>
           {drinking && <p className="small">음주 시 안전한 귀가: 대리운전 · 택시 · 대중교통 · 술을 마시지 않는 동반자 카풀</p>}
-          <a className="btn sm" href={mapLinks(`${seoul || waypoint || course || ''} 대리운전`).slice(-1)[0].url} target="_blank" rel="noreferrer">지도에서 대리운전 찾기</a>
+          <h3 style={{ marginTop: 12 }}>🚗 차량 · 차 대수</h3>
+          {players.length > 0 ? <>
+            <div className="carlist">
+              {players.map((p) => { const c = cars[p.id] ?? { drive: false }; const drivers = players.filter((x) => x.id !== p.id && cars[x.id]?.drive);
+                return <div key={p.id} className="carrow">
+                  <b>{p.name}</b>
+                  <div className="row" style={{ gap: 4 }}>
+                    <button className={`chip ${c.drive ? 'on' : ''}`} onClick={() => setCar(p.id, { drive: true, rideWith: undefined })}>🚗 내 차</button>
+                    <button className={`chip ${!c.drive ? 'on' : ''}`} onClick={() => setCar(p.id, { drive: false })}>동승·기타</button>
+                  </div>
+                  {c.drive ? <input type="text" placeholder="차종(선택) 예: 카니발" maxLength={20} value={c.car ?? ''} onChange={(e) => setCar(p.id, { car: e.target.value })} />
+                    : <select value={c.rideWith ?? ''} onChange={(e) => setCar(p.id, { rideWith: e.target.value || undefined })}>
+                      <option value="">누구 차? (미정·택시·대리)</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.name} 차{cars[d.id]?.car ? ` (${cars[d.id]!.car})` : ''}</option>)}</select>}
+                  {drinking && c.drive && <span className="small bad">음주 시 대리운전!</span>}
+                </div>; })}
+            </div>
+            <div className="carsum">
+              <span>오늘 차 <b className="num">{total}</b>대</span>
+              <span className="mstep"><button aria-label="차 대수 빼기" onClick={() => setTotal(Math.max(0, total - 1))}>−</button><button aria-label="차 대수 더하기" onClick={() => setTotal(total + 1)}>+</button></span>
+              {recent?.carTotal != null && recent.carTotal !== auto && <button className="btn sm ghost" onClick={() => setTotal(null)}>운전자 수({auto}대)로</button>}
+            </div>
+            {players.map((p) => cars[p.id]?.drive ? <p key={p.id} className="small" style={{ margin: '2px 0' }}>🚗 {p.name}{cars[p.id]!.car ? `(${cars[p.id]!.car})` : ''}: {[p.name, ...players.filter((x) => cars[x.id]?.rideWith === p.id && !cars[x.id]?.drive).map((x) => x.name)].join(', ')}</p> : null)}
+            {left.length > 0 && <p className="small mute" style={{ margin: '2px 0' }}>이동 방법 미정: {left.map((id) => players.find((p) => p.id === id)?.name).join(', ')}</p>}
+          </> : <div className="carsum"><span>차 대수 <b className="num">{localCars}</b>대</span>
+            <span className="mstep"><button aria-label="차 대수 빼기" onClick={() => setLocalCars(Math.max(0, localCars - 1))}>−</button><button aria-label="차 대수 더하기" onClick={() => setLocalCars(localCars + 1)}>+</button></span>
+            <span className="small mute">라운딩을 만들면 참가자별로 입력할 수 있어요</span></div>}
+          <a className="btn sm" style={{ marginTop: 8 }} href={mapLinks(`${seoul || waypoint || course || ''} 대리운전`).slice(-1)[0].url} target="_blank" rel="noreferrer">지도에서 대리운전 찾기</a>
         </div>
       </div>
     </>

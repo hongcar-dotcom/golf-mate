@@ -414,3 +414,22 @@ describe('스코어 하이라이트', () => {
     expect(byHole[H[0].number].b).toBeUndefined();
   });
 });
+
+import { foodTerms, randomFood, carCount, unassigned, FOOD_FILTERS as FF, VENUE_FILTERS as VF } from '../src/lib/nineteen';
+describe('19번 홀 메뉴·차량', () => {
+  it('상관없음·전체는 맛집, 메뉴는 3개까지, 분위기 옵션 포함', () => {
+    expect(buildQuery({ area: 'seoulArea', seoulArea: '강남역', courseName: '', foods: ['상관없음'], venue: ['편안한', '험블한(소박한)', '상관없음'] }).query).toBe('강남역 맛집');
+    expect(buildQuery({ area: 'seoulArea', seoulArea: '강남역', courseName: '', foods: [...FF], venue: ['가성비'] }).query).toBe('강남역 맛집 가성비');
+    expect(foodTerms(['한우', '장어'])).toEqual(['한우', '장어']);
+    expect(buildQuery({ area: 'seoulArea', seoulArea: '판교', courseName: '', foods: ['a', 'b', 'c', 'd'], venue: [] }).query).toBe('판교 a b c');
+    expect(FF.length).toBeGreaterThanOrEqual(40);
+    for (const v of ['편안한', '험블한(소박한)', '상관없음', '가성비']) expect(VF).toContain(v);
+    const f = randomFood(() => 0.5); expect(FF).toContain(f);
+    expect(randomFood(() => 0, FF[0])).not.toBe(FF[0]);
+  });
+  it('차 대수 = 운전자 수, 동승 미정 찾기', () => {
+    const plans = { a: { drive: true }, b: { drive: false, rideWith: 'a' }, c: { drive: true }, d: { drive: false } };
+    expect(carCount(plans)).toBe(2);
+    expect(unassigned(['a', 'b', 'c', 'd'], plans)).toEqual(['d']);
+  });
+});

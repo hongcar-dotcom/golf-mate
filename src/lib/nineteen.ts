@@ -1,8 +1,32 @@
 // 19번 홀 — 라운딩의 완성. 실제 식당 데이터·예약 API가 연결되어 있지 않으므로
 // 지도 서비스 검색 링크를 만들어 넘겨주고, 예약·호출이 완료된 것처럼 표시하지 않는다.
 
-export const FOOD_FILTERS = ['한우', '소고기', '돼지고기', '오리', '닭요리', '한정식', '중식', '일식', '횟집', '장어', '국밥', '해장국', '전골', '양식', '카페', '브런치'];
-export const VENUE_FILTERS = ['프라이빗 룸', '단체석', '주차', '조용한', '접대', '부부동반'];
+export const ANY = '상관없음';
+export const FOOD_GROUPS: { title: string; items: string[] }[] = [
+  { title: '고기', items: ['한우', '소고기', '돼지고기', '삼겹살', '갈비', '오리', '닭요리', '백숙', '곱창', '보쌈·족발'] },
+  { title: '한식', items: ['한정식', '쌈밥', '두부요리', '순두부', '국밥', '해장국', '추어탕', '전골', '막국수', '냉면', '칼국수', '한식뷔페', '분식'] },
+  { title: '해산물', items: ['횟집', '장어', '매운탕', '아귀찜', '해물찜', '조개구이', '대게'] },
+  { title: '세계 음식', items: ['중식', '일식', '오마카세', '이자카야', '양식', '스테이크', '파스타', '피자', '베트남', '태국', '인도'] },
+  { title: '가볍게', items: ['치킨', '카페', '브런치', '베이커리', '디저트'] },
+];
+export const FOOD_FILTERS = FOOD_GROUPS.flatMap((g) => g.items);
+/** 분위기·편의: 화면 라벨 → 지도 검색어(빈 문자열이면 검색어에 넣지 않고 참고만) */
+export const VENUE_KEYWORD: Record<string, string> = {
+  '편안한': '', '험블한(소박한)': '', '가성비': '가성비', '분위기 좋은': '분위기 좋은', '고급스러운': '고급', '노포·오래된 맛집': '노포',
+  '조용한': '', '시끌벅적': '', '프라이빗 룸': '프라이빗 룸', '단체석': '단체', '접대': '접대', '부부동반': '', '가족·아이 OK': '', '뷰 맛집': '뷰',
+  '야외·테라스': '테라스', '주차': '', '늦게까지 영업': '', '대리 잘 잡히는 곳': '', '반려동물 동반': '애견동반', [ANY]: '',
+};
+export const VENUE_FILTERS = Object.keys(VENUE_KEYWORD);
+
+/** 메뉴 고르기 결과를 검색어용으로 정리: 상관없음·전체면 '맛집' */
+export function foodTerms(foods: string[]): string[] {
+  if (!foods.length || foods.includes(ANY) || foods.length >= FOOD_FILTERS.length) return [];
+  return foods;
+}
+export function randomFood(rnd = Math.random, exclude?: string): string {
+  const pool = FOOD_FILTERS.filter((f) => f !== exclude);
+  return pool[Math.floor(rnd() * pool.length)];
+}
 
 export type Area = 'near5' | 'near10' | 'near20min' | 'wayHome' | 'midpoint' | 'everyone' | 'seoulArea' | 'regular';
 export const AREA_LABEL: Record<Area, string> = {
@@ -14,8 +38,9 @@ export interface NineteenQuery { area: Area; courseName: string; region?: string
 
 /** 검색어 생성. 위치 정보가 부족하면 이유를 반환 */
 export function buildQuery(q: NineteenQuery): { query: string; note?: string; error?: string } {
-  const food = q.foods.length ? q.foods.join(' ') : '맛집';
-  const venue = q.venue.filter((v) => v !== '주차' && v !== '조용한').join(' ');
+  const ft = foodTerms(q.foods);
+  const food = ft.length ? ft.slice(0, 3).join(' ') : '맛집';
+  const venue = q.venue.map((v) => VENUE_KEYWORD[v] ?? v).filter(Boolean).join(' ');
   const tail = [food, venue].filter(Boolean).join(' ');
   switch (q.area) {
     case 'near5': case 'near10': case 'near20min':
@@ -67,4 +92,14 @@ export function getLocation(timeoutMs = 8000): Promise<{ lat: number; lng: numbe
       { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 60000 },
     );
   });
+}
+
+/** 귀가 차량: 참가자별 운전·동승 */
+export interface CarPlan { drive: boolean; car?: string; rideWith?: string }
+export function carCount(plans: Record<string, CarPlan>): number {
+  return Object.values(plans).filter((p) => p.drive).length;
+}
+/** 동승자를 정하지 않은 비운전자 목록 */
+export function unassigned(ids: string[], plans: Record<string, CarPlan>): string[] {
+  return ids.filter((id) => !plans[id]?.drive && !(plans[id]?.rideWith && plans[plans[id]!.rideWith!]?.drive));
 }

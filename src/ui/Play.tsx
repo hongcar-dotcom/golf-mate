@@ -2,14 +2,14 @@ import { playerColor } from './rounds';
 import { LiveBoard } from './Betting';
 import { mulliganStatus } from '../lib/mulligan';
 import { giveUpStrokes } from '../lib/rules';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp, G, signed, playerName, ranking } from './common';
 import type { SavedRound } from './store';
 import { compute, eventLabel, DERIVED_EVENTS, PUTT_EVENTS } from '../engine/engine';
 import { scoreName } from '../engine/scoring';
 import type { EventCode, HoleScore, ManualEvent, RoundData } from '../engine/types';
 import { parseVoice } from '../lib/voice';
-import { holeHighlights, headline } from '../lib/highlights';
+import { holeHighlights, teamBoard, type Badge } from '../lib/highlights';
 
 type View = 'input' | 'board' | 'rank' | 'card' | 'why';
 
@@ -37,6 +37,8 @@ export default function Play({ round: r }: { round: SavedRound }) {
   const { dispatch, go, toast } = useApp();
   const [view, setView] = useState<View>('input');
   const [armWd, setArmWd] = useState<string | null>(null);
+  const [cele, setCele] = useState<{ hole: number; items: { name: string; b: Badge }[] } | null>(null);
+  useEffect(() => { if (!cele) return; const t = setTimeout(() => setCele(null), 2600); return () => clearTimeout(t); }, [cele]);
   const holes = r.data.holes;
   const h = r.currentHole;
   const hole = holes.find((x) => x.number === h)!;
@@ -74,12 +76,15 @@ export default function Play({ round: r }: { round: SavedRound }) {
     return x;
   }, [r.data.inputs, h]); // eslint-disable-line
   const hl = useMemo(() => holeHighlights(r.data.players, holes, liveInputs), [r.data.players, holes, liveInputs]);
+  const board = useMemo(() => teamBoard(holes, r.data.inputs, res.teamsByHole, res.reports, res.balances, preview.teamsByHole[h]), [holes, r.data.inputs, res, preview, h]);
   const carryNow = Object.values(res.reports.find((x) => x.hole === holes[hIdx - 1]?.number)?.carry ?? {}).reduce((a, b) => a + b, 0);
 
   function confirmAndNext() {
     for (const p of active) if (saved(p.id)?.strokes == null) setScore(p.id, cur(p.id));
-    const hd = headline(active, hl.byHole[h]);
-    if (hd && hIdx < holes.length - 1) toast(hd);
+    const row = hl.byHole[h];
+    const items = active.flatMap((p) => (row?.[p.id]?.badges ?? []).filter((b) => b.tier >= 2).map((b) => ({ name: p.name, b })))
+      .sort((a, b) => b.b.tier - a.b.tier);
+    if (items.length) setCele({ hole: h, items });
     if (hIdx === holes.length - 1) {
       dispatch({ t: 'patchRound', id: r.id, patch: { status: 'done' }, audit: '라운딩 종료' });
       toast('18홀 완료! 결과를 확인하세요');
@@ -105,10 +110,14 @@ export default function Play({ round: r }: { round: SavedRound }) {
 
   return (
     <>
+      {cele && <Celebrate hole={cele.hole} items={cele.items} onClose={() => setCele(null)} />}
+      <div className="playtop">
       <div className="holebar">
         <button aria-label="이전 홀" disabled={hIdx === 0} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx - 1].number } })}>‹</button>
         <div className="h"><b className="num">{h}번 홀{res.bapanByHole[h] || preview.bapanByHole[h] ? <span className="bapanmark" title={(res.bapanByHole[h] ?? preview.bapanByHole[h]).why.join(', ')}> 🔥배판 ×{(res.bapanByHole[h] ?? preview.bapanByHole[h]).mult}</span> : null}</b><span>PAR {hole.par}{hole.white ? ` · 화이트 ${hole.white}m` : ''}{hole.obL || hole.obR ? ` · OB ${[hole.obL && '좌', hole.obR && '우'].filter(Boolean).join('·')}` : ''} · {r.courseName || 'GOLF MATE'}</span></div>
         <button aria-label="다음 홀" disabled={hIdx === holes.length - 1 || !holeDone} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx + 1].number } })}>›</button>
+      </div>
+      {board && board.fixed && <TeamBar r={r} b={board} />}
       </div>
       <div className="status num" aria-live="polite">
         {r.config.poolFunding === 'contribute' && <span className="pill">공동 풀 {G(pool)}{res.balances.EVENT_POOL ? ` · 이벤트 ${G(res.balances.EVENT_POOL)}` : ''}</span>}
@@ -240,6 +249,35 @@ export default function Play({ round: r }: { round: SavedRound }) {
         {view === 'why' && <WhyBox r={r} res={res} />}
       </div>
     </>
+  );
+}
+
+function TeamBar({ r, b }: { r: SavedRound; b: NonNullable<ReturnType<typeof teamBoard>> }) {
+  const nm = (t: string[]) => t.map((id) => playerName(r, id)).join('·');
+  const lead = b.wins[0] === b.wins[1] ? null : b.wins[0] > b.wins[1] ? 0 : 1;
+  const up = Math.abs(b.wins[0] - b.wins[1]);
+  return (
+    <div className="teambar num" aria-live="polite">
+      <div className={`tb tA ${lead === 0 ? 'lead' : ''}`}><span className="tn">{nm(b.teams[0])}</span><b className="tw">{b.wins[0]}<small>승</small></b><span className="ts">{b.strokes[0]}타 · {G(b.gold[0])}</span></div>
+      <div className="tmid"><b>{lead == null ? (b.holes ? 'ALL SQUARE' : '시작!') : `${up} UP`}</b><span>{b.holes}홀 · 무 {b.halves}</span></div>
+      <div className={`tb tB ${lead === 1 ? 'lead' : ''}`}><span className="tn">{nm(b.teams[1])}</span><b className="tw">{b.wins[1]}<small>승</small></b><span className="ts">{b.strokes[1]}타 · {G(b.gold[1])}</span></div>
+    </div>
+  );
+}
+
+const CONF = Array.from({ length: 24 }, (_, i) => i);
+function Celebrate({ hole, items, onClose }: { hole: number; items: { name: string; b: Badge }[]; onClose: () => void }) {
+  const top = items[0];
+  return (
+    <div className={`celebrate t${top.b.tier}`} role="alert" onClick={onClose}>
+      <div className="confetti" aria-hidden>{CONF.map((i) => <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 6) * 0.05}s`, background: ['#f7d774', '#7fd1a0', '#ff8a7a', '#8ab4ff', '#fff'][i % 5] }} />)}</div>
+      <div className="cbox">
+        <div className="cicon">{top.b.icon}</div>
+        <div className="cmain">{top.name} {top.b.text}</div>
+        {items.slice(1, 5).map((x, i) => <div key={i} className="csub">{x.b.icon} {x.name} {x.b.text}</div>)}
+        <div className="chole">{hole}번 홀 · 눌러서 닫기</div>
+      </div>
+    </div>
   );
 }
 

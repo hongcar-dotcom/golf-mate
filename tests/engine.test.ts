@@ -524,3 +524,26 @@ describe('시상식 형식', () => {
     expect(rs.kind).toBe('solo'); expect(rs.winners).toEqual(['A']);
   });
 });
+
+import { teamBoard } from '../src/lib/highlights';
+describe('2:2 누적 팀 점수판', () => {
+  it('고정팀: 누적 타수·홀 승수·무승부·팀 GOLD', () => {
+    const c = composeGames(['team_scratch'], { players: FOUR, holes: HOLES, seed: 's' });
+    const p = (i: number) => HOLES[i].par;
+    const data = mkRound({ 1: [p(0) - 1, p(0), p(0), p(0)], 2: [p(1), p(1), p(1) - 1, p(1)] }, { upto: 3 });
+    const res = compute(c, data);
+    const b = teamBoard(HOLES, data.inputs, res.teamsByHole, res.reports, res.balances)!;
+    expect(b.fixed).toBe(true);
+    expect(b.teams[0].slice().sort()).toEqual(['A', 'B']);
+    expect(b.holes).toBe(3);
+    expect(b.strokes[0]).toBe(2 * (p(0) + p(1) + p(2)) - 1);
+    expect(b.wins).toEqual([1, 1]); expect(b.halves).toBe(1);
+    expect(b.gold[0] + b.gold[1]).toBeCloseTo(FOUR.reduce((s, x) => s + res.balances[x.id], 0));
+  });
+  it('3홀 교체 게임은 fixed=false', () => {
+    const c = composeGames(['rot3'], { players: FOUR, holes: HOLES, seed: 's' });
+    const data = mkRound({}, { upto: 4 });
+    const res = compute(c, data);
+    expect(teamBoard(HOLES, data.inputs, res.teamsByHole, res.reports, res.balances)!.fixed).toBe(false);
+  });
+});

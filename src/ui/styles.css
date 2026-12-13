@@ -297,3 +297,24 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 @keyframes cup { from { opacity: 0; transform: translateY(14px) } }
 @keyframes cconf { from { transform: translateY(0) rotate(0) } to { transform: translateY(105vh) rotate(540deg); opacity: .2 } }
 @media (prefers-reduced-motion: reduce) { .ceremony *, .ceremony { animation: none !important } }
+/* 2:2 누적 팀 점수판(홀 바와 함께 상단 고정) */
+.playtop { position: sticky; top: 0; z-index: 5 } .playtop .holebar { position: static }
+.teambar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: stretch; padding: 6px 10px 8px; background: var(--green); color: #fff }
+.teambar .tb { display: grid; justify-items: center; gap: 0; padding: 4px 6px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12) }
+.teambar .tb.lead { background: linear-gradient(180deg, rgba(247,215,116,.35), rgba(247,215,116,.12)); border-color: #f7d774 }
+.teambar .tn { font-size: 12px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+.teambar .tw { font-size: 24px; line-height: 1.1; color: #f7d774 } .teambar .tw small { font-size: 12px; margin-left: 1px; color: #fff }
+.teambar .ts { font-size: 11px; opacity: .85 }
+.teambar .tmid { display: grid; place-content: center; text-align: center; font-size: 11px; opacity: .95 } .teambar .tmid b { font-size: 14px; color: #f7d774 }
+/* 셀레브레이션 */
+.celebrate { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: rgba(8,20,14,.55); animation: cfade .2s ease-out; overflow: hidden }
+.celebrate .cbox { background: var(--card); color: var(--ink); border-radius: 20px; padding: 18px 20px; text-align: center; min-width: 240px; max-width: 86vw; box-shadow: 0 12px 40px rgba(0,0,0,.35); animation: ctrophy .45s cubic-bezier(.2,1.6,.4,1) both }
+.celebrate.t3 .cbox { background: linear-gradient(180deg, #fff6c9, #f7d774); color: #2b1d00; border: 2px solid #c88a1b }
+.celebrate .cicon { font-size: 64px; line-height: 1.1 } .celebrate .cmain { font-size: 22px; font-weight: 900; margin: 4px 0 6px }
+.celebrate .csub { font-size: 15px; font-weight: 700 } .celebrate .chole { font-size: 12px; opacity: .7; margin-top: 8px }
+.celebrate .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: cconf 1.2s ease-in both }
+.foodpick { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 22%, var(--card)); border: 1px solid var(--gold); font-size: 16px; animation: hbpop .45s ease-out }
+.foodpick b { font-size: 20px; color: var(--green) }
+.carlist { display: grid; gap: 8px; margin: 6px 0 } .carrow { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 12px }
+.carsum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 } .carsum b { font-size: 22px; color: var(--green) }
+.carsum .mstep { display: inline-flex; gap: 6px } .carsum .mstep button { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 20px }

@@ -10,6 +10,9 @@ export interface RuleAgreement { mulligan?: MulliganCfg; presetId: string; choic
 
 export interface SavedRound {
   id: string;
+  /** 19번 홀 귀가 차량(선택): 참가자별 운전·동승, 차 대수 직접 입력값 */
+  cars?: Record<string, import('../lib/nineteen').CarPlan>;
+  carTotal?: number | null;
   createdAt: number;
   startedAt: number | null;
   courseName: string;
