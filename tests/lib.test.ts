@@ -360,3 +360,57 @@ describe('찰떡궁합 팀 배정', () => {
     expect([...r.teams[0], ...r.teams[1]].sort()).toEqual(['a', 'b', 'c', 'd']);
   });
 });
+
+describe('룰 프리셋 기본값', () => {
+  it('8가지 프리셋은 모두 서로 다르고 멀리건은 없음으로 시작', () => {
+    expect(RULE_PRESETS).toHaveLength(8);
+    const keys = RULE_PRESETS.map((p) => JSON.stringify(p.choices));
+    expect(new Set(keys).size).toBe(8);
+    for (const p of RULE_PRESETS) expect(p.choices.mulligan).toBe('none');
+    const divots = new Set(RULE_PRESETS.map((p) => p.choices.divot)), bunkers = new Set(RULE_PRESETS.map((p) => p.choices.bunker));
+    expect(divots.size).toBeGreaterThanOrEqual(3); expect(bunkers.size).toBeGreaterThanOrEqual(4);
+  });
+});
+
+import { teamPlan } from '../src/lib/recommend';
+describe('추천 1·2·3 + 팀 연결', () => {
+  const ps = [{ id: 'a', name: 'A', handicap: 5 }, { id: 'b', name: 'B', handicap: 25 }, { id: 'c', name: 'C', handicap: 10 }, { id: 'd', name: 'D', handicap: 20 }];
+  it('고정팀 게임은 찰떡궁합 팀, 1:3은 핸디 최강자부터, 뽑기는 순서 없음', () => {
+    const fixed = teamPlan(['team_hc'], ps);
+    expect(fixed.icon).toBe('💞'); expect(fixed.order).toHaveLength(4);
+    expect(teamPlan(['hussein13'], ps).order![0]).toBe('a');
+    expect(teamPlan(['ppopgi'], ps).order).toBeUndefined();
+    expect(teamPlan(['skins'], ps).icon).toBe('🏆');
+  });
+  it('추천은 3개, 제목에 번호, 모든 게임 id가 존재', () => {
+    const r = recommend(ps, { relation: 'friends', competitive: 'high', dinner: true, drinking: false });
+    expect(r.map((x) => x.title.slice(0, 4))).toEqual(['추천 1', '추천 2', '추천 3']);
+    expect(r.every((x) => x.plan)).toBe(true);
+    const r3 = recommend(ps.slice(0, 3), { relation: 'friends', competitive: 'mid', dinner: true, drinking: false });
+    expect(r3[0].gameIds).toEqual(['nines']);
+  });
+});
+
+import { holeHighlights } from '../src/lib/highlights';
+describe('스코어 하이라이트', () => {
+  const ps = [{ id: 'a', name: 'A', handicap: 0 }, { id: 'b', name: 'B', handicap: 0 }];
+  const H = defaultHoles();
+  const mk = (a: number[], b: number[]) => Object.fromEntries(a.map((_, i) => [H[i].number, { scores: { a: { strokes: H[i].par + a[i] }, b: { strokes: H[i].par + b[i] } } }]));
+  it('아우디(4연속 파)·올림픽(5연속)·줄버디·바운스백·양파', () => {
+    const { byHole, summary } = holeHighlights(ps, H, mk([0, 0, -1, 0, 0, 1, -1, -1], [1, -1, 0, 0, 0, 0, 0, H[7].par]));
+    const t = (h: number, p: string) => byHole[H[h].number][p].badges.map((x) => x.text).join('|');
+    expect(t(3, 'a')).toContain('아우디');
+    expect(t(4, 'a')).toContain('올림픽');
+    expect(t(6, 'a')).toContain('바운스 백');
+    expect(t(7, 'a')).toContain('줄버디 2연속');
+    expect(t(1, 'b')).toContain('바운스 백');
+    expect(t(1, 'b')).toContain('오늘의 첫 버디');
+    expect(t(7, 'b')).toContain('양파');
+    expect(summary.a.audi).toBe(1); expect(summary.a.olympic).toBe(1);
+    expect(summary.b.bestParRun).toBe(6);
+  });
+  it('타수가 빈 홀부터는 멈춤', () => {
+    const { byHole } = holeHighlights(ps, H, { [H[0].number]: { scores: { a: { strokes: 4 } } } });
+    expect(byHole[H[0].number].b).toBeUndefined();
+  });
+});

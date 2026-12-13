@@ -79,15 +79,29 @@ export interface RulePreset { id: string; name: string; desc: string; choices: R
 
 const OFFICIAL = Object.fromEntries(RULE_ITEMS.map((r) => [r.id, r.options.find((o) => o.official)?.id ?? r.options[0].id]));
 
+// 8가지 프리셋은 항목마다 기본값이 서로 다르다. 멀리건 개수는 프리셋과 무관하게 전원 전·후반 0개로 시작(멀리건 칸에서 직접 조정).
+const P = (o: Record<string, string>) => ({ ...OFFICIAL, mulligan: 'none', ...o });
 export const RULE_PRESETS: RulePreset[] = [
-  { id: 'official', name: 'R&A/USGA 공식 룰', desc: '공식 규칙 그대로. 공식 기록으로 분류', choices: { ...OFFICIAL } },
-  { id: 'strict', name: 'PGA 스타일 엄격 모드', desc: '공식 규칙 + 컨시드 없음·멀리건 없음·상한 없음(별도의 공식 규칙이 아니라 엄격한 진행 방식)', choices: { ...OFFICIAL, puttOrder: 'far' } },
-  { id: 'tight', name: '빡빡한 룰', desc: '공식 규칙 기반, OB는 E-5 로컬룰, 컨시드 30cm', choices: { ...OFFICIAL, ob: 'e5', lost: 'e5', concede: 'mukgalchi' } },
-  { id: 'amateur', name: '일반 아마추어 룰', desc: '국내 일반 라운딩 관행: OB티·해저드티, 컨시드 그립, 더블파 상한, 멀리건 1회', choices: { ...OFFICIAL, mulligan: 'one', mulliganWhen: 'teeOnly', concede: 'mukgalchi', ob: 'obTee', penaltyArea: 'hazardTee', maxScore: 'doublePar', preferredLies: 'e3fw', puttOrder: 'ready' } },
-  { id: 'fun', name: '명랑골프 룰', desc: '진행 빠르고 관대하게', choices: { ...OFFICIAL, mulligan: 'half', mulliganWhen: 'any', concede: 'eungalchi', ob: 'obTee', penaltyArea: 'hazardTee', divot: 'all', preferredLies: 'e3all', bunker: 'rake', maxScore: 'doublePar', puttOrder: 'ready', lost: 'quick' } },
-  { id: 'business', name: '접대골프 룰', desc: '분위기 우선, 관대한 OK와 멀리건', choices: { ...OFFICIAL, mulligan: 'half', mulliganWhen: 'teeOnly', concede: 'eungalchi', ob: 'obTee', penaltyArea: 'hazardTee', preferredLies: 'e3all', maxScore: 'doublePar', puttOrder: 'ready' } },
-  { id: 'beginner', name: '초보골프 룰', desc: '안전·진행 우선, 트리플보기 상한', choices: { ...OFFICIAL, mulligan: 'half', mulliganWhen: 'any', concede: 'eungalchi', ob: 'obTee', penaltyArea: 'hazardTee', divot: 'all', preferredLies: 'e3all', bunker: 'out', maxScore: 'triple', tree: 'free', stones: 'free', puttOrder: 'ready', lost: 'quick' } },
-  { id: 'couple', name: '부부골프 룰', desc: '명랑골프 기반, 컨시드 1m', choices: { ...OFFICIAL, mulligan: 'half', concede: 'eungalchi', ob: 'obTee', penaltyArea: 'hazardTee', preferredLies: 'e3fw', maxScore: 'doublePar', puttOrder: 'ready' } },
+  { id: 'official', name: 'R&A/USGA 공식 룰', desc: '공식 규칙 그대로. 공식 기록으로 분류', choices: P({}) },
+  { id: 'strict', name: 'PGA 스타일 엄격 모드', desc: '공식 규칙 + 끝까지 홀아웃·순서 엄수·먼 사람부터 퍼팅(별도 공식 규칙이 아니라 엄격한 진행 방식)',
+    choices: P({ concede: 'ttaenggrang', ready: 'order', puttOrder: 'far' }) },
+  { id: 'tight', name: '빡빡한 룰', desc: 'OB·분실은 E-5 로컬룰, OK는 먹갈치·배구룰, 포기하면 꼴찌+1',
+    choices: P({ mulliganWhen: 'firstTee', concede: 'mukgalchi', concedeStyle: 'volley', concedeBy: 'otherTeam', ob: 'e5', lost: 'e5', giveUp: 'lastPlus1' }) },
+  { id: 'amateur', name: '일반 아마추어 룰', desc: '국내 일반 관행: OB티·해저드티, 먹갈치 OK, 페어웨이 디봇·프리퍼드 라이, 벙커 정리, 더블파 상한',
+    choices: P({ mulliganWhen: 'teeOnly', concede: 'mukgalchi', concedeStyle: 'soccer', concedeBy: 'others3', ob: 'obTee', lost: 'quick', penaltyArea: 'hazardTee', drop: 'in',
+      cartPath: 'in1', divot: 'fairway', preferredLies: 'e3fw', bunker: 'rake', stones: 'free', rain: 'lift', maxScore: 'doublePar', giveUp: 'doublePar', puttOrder: 'ready' }) },
+  { id: 'fun', name: '명랑골프 룰', desc: '빠르고 관대하게: 은갈치 OK, 해저드는 제일 잘 친 공 옆, 디봇·라이 모두 리플레이스',
+    choices: P({ mulliganWhen: 'any', concede: 'eungalchi', concedeStyle: 'soccer', concedeBy: 'otherTeam', ob: 'obTee', lost: 'quick', penaltyArea: 'bestDrive', drop: 'out',
+      cartPath: 'anyLine', divot: 'all', preferredLies: 'e3all', bunker: 'rake', tree: 'free', stones: 'free', rain: 'lift', winter: 'tee', maxScore: 'doublePar', giveUp: 'doublePar', puttOrder: 'ready' }) },
+  { id: 'business', name: '접대골프 룰', desc: '분위기 우선: OB도 해저드 처리, 벙커 볼 이동 허용, 카트도로 두 클럽',
+    choices: P({ mulliganWhen: 'teeOnly', concede: 'eungalchi', concedeStyle: 'soccer', concedeBy: 'otherTeam', ob: 'asHazard', lost: 'quick', penaltyArea: 'secondDrive', drop: 'out',
+      cartPath: 'in2', divot: 'all', preferredLies: 'e3all', bunker: 'move', tree: 'free', stones: 'free', rain: 'lift', winter: 'tee', maxScore: 'doublePar', giveUp: 'doublePar', puttOrder: 'ready' }) },
+  { id: 'beginner', name: '초보골프 룰', desc: '안전·진행 우선: 벙커 1벌타 밖 드롭, 트리플보기 상한, 나무·돌밭 무벌타',
+    choices: P({ mulliganWhen: 'any', concede: 'eungalchi', concedeStyle: 'soccer', concedeBy: 'others3', ob: 'obTee', lost: 'quick', penaltyArea: 'hazardTee', drop: 'out',
+      cartPath: 'in2', divot: 'all', preferredLies: 'e3all', bunker: 'out', tree: 'free', stones: 'free', rain: 'lift', winter: 'tee', maxScore: 'triple', giveUp: 'last', puttOrder: 'ready' }) },
+  { id: 'couple', name: '부부골프 룰', desc: '다정하게: 발자국 OK, 해저드는 나간 선상, 페어웨이 디봇만 리플레이스',
+    choices: P({ mulliganWhen: 'firstTee', concede: 'footstep', concedeStyle: 'soccer', concedeBy: 'otherTeam', ob: 'obTee', lost: 'quick', penaltyArea: 'exitLine', drop: 'in',
+      cartPath: 'in1', divot: 'fairway', preferredLies: 'e3fw', bunker: 'rake', tree: 'free', rain: 'lift', winter: 'tee', maxScore: 'doublePar', giveUp: 'doublePar', puttOrder: 'ready' }) },
 ];
 
 export function isOfficialRecord(choices: Record<string, string>): boolean {

@@ -36,13 +36,13 @@ export function newDraft(state: AppState, from?: SavedRound): SavedRound {
   const holes = from ? from.data.holes.map((h) => ({ ...h })) : defaultHoles();
   const seed = newSeed();
   const gameIds = from ? from.gameIds : ['skins_pool'];
-  const preset = RULE_PRESETS.find((p) => p.id === (from?.rules.presetId ?? 'amateur'))!;
+  const preset = RULE_PRESETS.find((p) => p.id === (from?.rules.presetId ?? 'amateur')) ?? RULE_PRESETS[3];
   return {
     id: uid('r'), createdAt: Date.now(), startedAt: null, courseName: from?.courseName ?? '', courseId: from?.courseId, mode: from?.mode ?? 'field',
     data: { players, holes, inputs: {}, seed, predictions: {} },
     config: from ? JSON.parse(JSON.stringify(from.config)) : composeGames(gameIds, { players, holes, seed }),
     gameIds,
-    rules: { presetId: preset.id, choices: { ...(from?.rules.choices ?? preset.choices) }, version: 1, agreedBy: [], agreedAt: null, history: [], official: false },
+    rules: { presetId: preset.id, choices: { ...(from?.rules.choices ?? preset.choices), mulligan: 'none' }, version: 1, agreedBy: [], agreedAt: null, history: [], official: false },
     currentHole: 1, expenses: [], audit: [{ at: Date.now(), by: 'host', action: '라운딩 생성', detail: from ? '지난 라운딩 다시 하기' : '' }],
     status: 'setup', trackPutts: true, titlesPublic: true, groupId: from?.groupId, consentGender: from?.consentGender ?? false,
   };

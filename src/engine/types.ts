@@ -43,7 +43,7 @@ export type ManualEvent =
 export type DerivedEvent =
   | 'HOLE_IN_ONE' | 'ALBATROSS' | 'EAGLE' | 'BIRDIE' | 'PAR' | 'BOGEY' | 'DOUBLE_BOGEY'
   | 'TRIPLE_PLUS' | 'DOUBLE_PAR' | 'THREE_PUTT' | 'FOUR_PUTT' | 'ONE_PUTT' | 'NO_PUTT'
-  | 'PAR_STREAK3' | 'BIRDIE_STREAK2' | 'FIRST_BIRDIE' | 'LAST_HOLE_BIRDIE' | 'BOUNCE_BACK';
+  | 'PAR_STREAK3' | 'PAR_STREAK4' | 'PAR_STREAK5' | 'BIRDIE_STREAK2' | 'FIRST_BIRDIE' | 'LAST_HOLE_BIRDIE' | 'BOUNCE_BACK';
 
 export type EventCode = ManualEvent | DerivedEvent;
 

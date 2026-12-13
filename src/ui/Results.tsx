@@ -8,6 +8,7 @@ import { settleExpenses, type ExpenseItem } from '../engine/expenses';
 import { CardsBox, WhyBox } from './Play';
 import { RuleCard } from './RuleCard';
 import { SettleShare } from './Betting';
+import { Ceremony, useCeremony } from './Ceremony';
 
 const COLORS = ['#0f3d2e', '#c9a96e', '#3f7cac', '#b3261e'];
 
@@ -16,6 +17,7 @@ export default function Results({ round: r }: { round: SavedRound }) {
   const res = useMemo(() => compute(r.config, r.data), [r.config, r.data]);
   const awards = useMemo(() => makeAwards(r.data, res), [r.data, res]);
   const [tab, setTab] = useState<'result' | 'awards' | 'why' | 'cost'>('result');
+  const cer = useCeremony(r);
   const order = ranking(res, r.data.players.map((p) => p.id));
   const front = (pid: string) => r.data.holes.slice(0, 9).reduce((s, h) => s + (r.data.inputs[h.number]?.scores[pid]?.strokes ?? 0), 0);
   const back = (pid: string) => r.data.holes.slice(9).reduce((s, h) => s + (r.data.inputs[h.number]?.scores[pid]?.strokes ?? 0), 0);
@@ -35,6 +37,7 @@ export default function Results({ round: r }: { round: SavedRound }) {
 
   return (
     <>
+      {cer.show && <Ceremony r={r} res={res} onClose={cer.close} />}
       <header className="top"><h1>{r.status === 'done' ? '라운딩 결과' : `진행 중 결과 (${res.computedThrough}홀)`}</h1>
         {r.status === 'playing' && <button onClick={() => go('score')}>입력으로</button>}
         {r.status === 'done' && <button onClick={() => { dispatch({ t: 'patchRound', id: r.id, patch: { status: 'playing' }, audit: '종료 취소(정정)' }); dispatch({ t: 'setActive', id: r.id }); go('score'); }}>정정</button>}
@@ -48,6 +51,7 @@ export default function Results({ round: r }: { round: SavedRound }) {
             <div className="podium num" aria-label="최종 GOLD 순위">
               {[order[1], order[0], order[2]].map((pid, i) => pid ? <div key={pid} className={['p2', 'p1', 'p3'][i]}><div className="small">{['2위', '1위', '3위'][i]}</div><b>{playerName(r, pid)}</b><div>{G(res.balances[pid])}</div></div> : <div key={i} style={{ visibility: 'hidden' }} />)}
             </div>
+            <button className="btn gold" style={{ width: '100%', marginTop: 8 }} onClick={cer.open}>🏆 시상식 다시 보기</button>
             <p className="small mute" style={{ marginBottom: 0 }}>{r.rules.official ? '공식 규칙 기반 기록' : '친목 특례 적용 기록'} · 게임 규칙 v{r.config.ruleVersion} · 룰 v{r.rules.version}</p>
           </div>
           <div className="card">

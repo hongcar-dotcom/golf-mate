@@ -7,7 +7,7 @@ import { BapanEditor } from './Betting';
 import { FunCard } from './Fun';
 import { MBTI_TYPES } from '../lib/fun';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
-import { validateConfig, specialMulliganSlot } from '../engine/composer';
+import { validateConfig } from '../engine/composer';
 import { matchName, matchRank, nearest, distanceKm, ninesOf, composeHoles, mergeNines, nextPar } from '../lib/courses';
 import { defaultMulligan, mulliganChoice } from '../lib/mulligan';
 import { recommend, suggestPrediction, type Relation, type Situation } from '../lib/recommend';
@@ -29,11 +29,11 @@ const STEPS = ['참가자', '골프장', '게임', '오늘의 룰', '시작'];
 const STYLES = ['진검승부형', '승부욕 강한형', '전략형', '명랑골프형', '접대골프형', '실력향상형', '초보골퍼', '친목형'];
 /** 빠른 시작: 가장 많이 하는 것부터. 카테고리를 누르면 세부 게임 선택 */
 const QUICK_CATS: { id: string; icon: string; title: string; sub: string; ids: string[]; addon?: boolean }[] = [
-  { id: 'solo', icon: '🏆', title: '개인전', sub: '스킨스·369·타당 — 제일 많이 하는 그것', ids: ['skins_pool', 'skins', '369', 'tadang', 'stroke', 'match', 'stableford', 'new_peoria', 'gm_boss_fun'] },
+  { id: 'solo', icon: '🏆', title: '개인전', sub: '스킨스·369·타당·나인스 — 제일 많이 하는 그것', ids: ['skins_pool', 'skins', '369', 'tadang', 'hole_rank', 'nines', 'split_sixes', 'stroke', 'match', 'stableford', 'new_peoria', 'gm_boss_fun'] },
   { id: 'team', icon: '🤝', title: '2:2 팀전', sub: '라스베이거스·팀 스킨스·베스트볼', ids: ['vegas_kr', 'team_skins', 'best_ball', 'team_sum', 'fourball', 'team_match', 'vegas_new'] },
   { id: 'draw', icon: '🎲', title: '뽑기 · 파트너 교체', sub: '오늘의 운명은 제비뽑기에', ids: ['ppopgi', 'joker', 'rot3', 'rot1', 'rot6', 'jwatan', 'longijjal', 'gm_partner_luck'] },
   { id: 'one3', icon: '🐺', title: '1:3 · 독고다이', sub: '후세인·울프·독립군', ids: ['hussein13', 'wolf', 'lone_army', 'hussein12', 'jopok'] },
-  { id: 'addon', icon: '🌶️', title: '벌칙 · 보너스 추가', sub: '메인 게임에 양념 치기(여러 개 선택)', ids: ['oppa33h', 'g7', 'oecd', 'cards5', 'snake', 'nearest', 'longest', 'bbb'], addon: true },
+  { id: 'addon', icon: '🌶️', title: '벌칙 · 보너스 추가', sub: '메인 게임에 양념 치기(여러 개 선택)', ids: ['oppa33h', 'g7', 'oecd', 'yangpa', 'cards5', 'snake', 'nearest', 'longest', 'trash', 'sandy', 'audi', 'bbb'], addon: true },
 ];
 const cleanName = (n: string) => n.replace(/\s*\(프리셋 [A-Z]\)/, '');
 /** 모임 성격 — 센스 있게, 살짝 설레게 */
@@ -111,8 +111,7 @@ export default function Setup() {
                   const mine = mergeNines([], r.data.holes, f, b).map((n) => ({ name: n.name, holes: n.holes.map((h) => ({ par: h.par, white: h.white ?? null, obL: !!h.obL, obR: !!h.obR })) })).filter(hasUserData);
                   if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now, by: shareName() || null });
                 }
-                const mul = r.rules.mulligan;
-                const slots = mul && mul.specialPrice > 0 ? [...r.config.slots, specialMulliganSlot(mul.specialPrice)] : r.config.slots;
+                const slots = r.config.slots;
                 upd({ status: 'playing', startedAt: now, currentHole: r.data.holes[0].number, courseId,
                   config: { ...r.config, slots, maxStrokes: r.config.maxStrokes ?? maxStrokesFromRules(r.rules.choices) },
                   rules: { ...r.rules, agreedAt: now, official: isOfficialRecord(r.rules.choices) },
@@ -428,7 +427,7 @@ function CourseStep({ r, upd, rebuild }: StepProps) {
 }
 
 function GameStep({ r, upd, rebuild }: StepProps) {
-  const { state } = useApp();
+  const { state, toast } = useApp();
   const [mode, setMode] = useState<'quick' | 'ai' | 'custom'>('quick');
   const [cat, setCat] = useState<string | null>(null);
   const [sit, setSit] = useState<Situation>({ relation: 'friends', competitive: 'mid', dinner: true, drinking: false });
@@ -441,7 +440,7 @@ function GameStep({ r, upd, rebuild }: StepProps) {
       <div className="card">
         <h2>오늘의 게임</h2>
         <div className="row" role="tablist">
-          {([['quick', '빠른 시작'], ['ai', 'AI 추천'], ['custom', '직접 설정']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} className={`chip ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{l}</button>)}
+          {([['quick', '빠른 시작'], ['ai', '추천 1·2·3'], ['custom', '직접 설정']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} className={`chip ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{l}</button>)}
         </div>
         {mode === 'quick' && <div style={{ marginTop: 10 }}>
           <div className="qcats">
@@ -490,7 +489,8 @@ function GameStep({ r, upd, rebuild }: StepProps) {
             {recs.map((x) => (
               <div key={x.kind} className="card" style={{ padding: 12 }}>
                 <div className="row between"><b>{x.title}</b><span className="small">공정성 {x.fairness} · 초보 {x.beginnerFit} · 복잡도 {x.complexity}/5</span></div>
-                <p style={{ margin: '6px 0' }}>{x.gameIds.map((id) => GAMES_BY_ID[id].nameKo).join(' + ')}</p>
+                <p style={{ margin: '6px 0' }}>{x.gameIds.map((id) => cleanName(GAMES_BY_ID[id].nameKo)).join(' + ')}</p>
+                {x.plan && <div className="recteam"><span>{x.plan.icon}</span><b>{x.plan.text}</b></div>}
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {x.reason.map((t, i) => <li key={i}>{t}</li>)}
                   <li>팀: {x.team} · 핸디캡: {x.handicap} · 시작 {x.startGold}G</li>
@@ -500,9 +500,11 @@ function GameStep({ r, upd, rebuild }: StepProps) {
                 </ul>
                 <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => {
                   const preset = RULE_PRESETS.find((p) => p.id === x.rulePreset)!;
-                  upd({ gameIds: x.gameIds, config: composeGames(x.gameIds, { players: r.data.players, holes: r.data.holes, seed: r.data.seed }),
-                    rules: { ...r.rules, presetId: preset.id, choices: { ...preset.choices }, agreedBy: [] } });
-                }}>이 패키지 적용</button>
+                  const ps = x.plan?.order ? x.plan.order.map((id) => r.data.players.find((p) => p.id === id)!).filter(Boolean) : r.data.players;
+                  rebuild(x.gameIds, ps.length === r.data.players.length ? ps : r.data.players, undefined,
+                    { rules: { ...r.rules, presetId: preset.id, choices: { ...preset.choices, mulligan: r.rules.choices.mulligan ?? 'none' }, agreedBy: [] } });
+                  toast(`${x.title.split(' · ')[0]} 적용 — ${x.plan?.text ?? ''}`);
+                }}>이 게임 + 팀으로 시작</button>
               </div>
             ))}
           </div>
@@ -540,7 +542,7 @@ function GameStep({ r, upd, rebuild }: StepProps) {
 
 function MulliganBox({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void }) {
   const ps = r.data.players;
-  const m = r.rules.mulligan ?? defaultMulligan(ps.map((p) => p.id), r.rules.choices.mulligan === 'none' ? 0 : 1, r.rules.choices.mulligan === 'none' ? 0 : 1);
+  const m = r.rules.mulligan ?? defaultMulligan(ps.map((p) => p.id), 0, 0);
   const set = (next: typeof m) => upd({ rules: { ...r.rules, mulligan: next, choices: { ...r.rules.choices, mulligan: mulliganChoice(next) }, presetId: 'custom', agreedBy: [] } });
   const bump = (half: 'front' | 'back', pid: string, d: number) => set({ ...m, [half]: { ...m[half], [pid]: Math.max(0, Math.min(9, (m[half][pid] ?? 0) + d)) } });
   const all = (f: number, b: number) => set({ ...m, front: Object.fromEntries(ps.map((p) => [p.id, f])), back: Object.fromEntries(ps.map((p) => [p.id, b])) });
@@ -569,21 +571,16 @@ function MulliganBox({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) 
         <span className="tk">{m.firstHoleFree ? '✓' : ''}</span>
         <span><b>첫 홀은 멀리건 프리패스</b><br /><span className="small mute">몸 덜 풀린 1번 홀, 멀리건을 써도 개수에서 빠지지 않아요</span></span>
       </button>
-      <div className="special">
-        <div className="row between"><b>💸 특별 멀리건</b><span className="small mute">규정 멀리건을 다 쓴 뒤, GOLD를 내고 한 번 더!</span></div>
-        <div className="events" style={{ marginTop: 6 }}>
-          {[0, 5, 10, 20, 30, 50].map((v) => <button key={v} className={`chip ${m.specialPrice === v ? 'on' : ''}`} onClick={() => set({ ...m, specialPrice: v })}>{v ? `${v}G` : '안 팔아요'}</button>)}
-        </div>
-        <p className="small mute" style={{ margin: '6px 0 0' }}>{m.specialPrice ? `특별 멀리건 1번에 ${m.specialPrice}G — 낸 GOLD는 공동 풀로 들어가요. "실력은 GOLD로 산다"` : '오늘은 규정 멀리건만. 자비는 없다.'} (GOLD는 게임 점수일 뿐, 현금과 무관)</p>
-      </div>
     </div>
   );
 }
 
 function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const setChoices = (choices: Record<string, string>, presetId = 'custom') => upd({ rules: { ...r.rules, presetId, choices,
-    ...(presetId !== 'custom' ? { mulligan: defaultMulligan(r.data.players.map((p) => p.id), choices.mulligan === 'none' ? 0 : 1, choices.mulligan === 'half' ? 1 : 0) } : {}), version: r.rules.version + 1, agreedBy: [], history: [...r.rules.history, { at: Date.now(), presetId, version: r.rules.version + 1 }] } });
+  // 프리셋을 바꿔도 멀리건 개수는 그대로(기본 전원 0·0). 멀리건 항목은 개수로 결정
+  const mulNow = r.rules.mulligan ?? defaultMulligan(r.data.players.map((p) => p.id), 0, 0);
+  const setChoices = (choices: Record<string, string>, presetId = 'custom') => upd({ rules: { ...r.rules, presetId, choices: { ...choices, mulligan: mulliganChoice(mulNow) },
+    mulligan: mulNow, version: r.rules.version + 1, agreedBy: [], history: [...r.rules.history, { at: Date.now(), presetId, version: r.rules.version + 1 }] } });
   const official = isOfficialRecord(r.rules.choices);
   return (
     <>

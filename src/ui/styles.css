@@ -254,3 +254,46 @@ details.adv > summary { cursor: pointer; min-height: 40px; display: flex; align-
 .ptile.yellow-fix .pgender .chip.on { color: #1d1a12 }
 .chalddeok { width: 100%; min-height: 54px; font-size: 18px; margin-top: 8px }
 .funbest { margin-top: 8px; padding: 10px; border-radius: 12px; border: 2px solid var(--green); background: var(--card) }
+.recteam { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; margin: 4px 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--gold) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); font-size: 14px }
+.recteam > span { font-size: 20px; line-height: 1 }
+/* 홀 하이라이트·스코어카드 기호 */
+.holecard h2 { margin-bottom: 8px }
+.hteams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-bottom: 8px }
+.hteams > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 12px; font-size: 14px }
+.hteams .tA { background: color-mix(in srgb, var(--green) 14%, var(--card)) } .hteams .tB { background: color-mix(in srgb, var(--gold) 20%, var(--card)) }
+.hteams b { font-size: 22px } .hteams .vs { font-weight: 800; opacity: .55 }
+.hbadges { display: grid; gap: 6px } .hbrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center } .hbrow > b { min-width: 56px }
+.hb { font-size: 13px; padding: 3px 8px; border-radius: 999px; background: var(--bg, #f3f1ea); border: 1px solid var(--line) }
+.hb.t2 { background: color-mix(in srgb, var(--green) 14%, var(--card)); border-color: var(--green); font-weight: 700 }
+.hb.t3 { background: linear-gradient(90deg, #f7d774, #e9a93a); color: #2b1d00; border-color: #c88a1b; font-weight: 800; animation: hbpop .5s ease-out }
+@keyframes hbpop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
+.hdeltas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-weight: 700 }
+.hlines { margin: 6px 0 0; padding-left: 18px }
+.sc { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 2px }
+.sc-birdie { border: 2px solid var(--green); border-radius: 50% }
+.sc-eagle { border: 2px solid var(--green); border-radius: 50%; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--green) }
+.sc-bogey { border: 2px solid var(--mute) }
+.sc-double { border: 2px solid var(--bad); box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 4px color-mix(in srgb, var(--bad) 35%, transparent) }
+.scbadge { font-style: normal; font-size: 11px; margin-left: 1px }
+.recboard td.recbest { color: var(--green); font-weight: 800 }
+/* 시상식 오버레이 — 모든 등장 애니메이션 1초 미만 */
+.ceremony { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; color: #fff8e1; text-align: center;
+  background: radial-gradient(circle at 50% 38%, #3b2a06 0%, #160f02 55%, #050300 100%); animation: cfade .25s ease-out }
+.ceremony .rays { position: absolute; width: 220vmax; height: 220vmax; left: 50%; top: 38%; translate: -50% -50%; opacity: .35;
+  background: repeating-conic-gradient(from 0deg, rgba(247,215,116,.55) 0deg 6deg, transparent 6deg 18deg); animation: crays .9s ease-out both }
+.ceremony .cbody { position: relative; padding: 24px; max-width: 420px }
+.ceremony .clabel { font-size: 13px; letter-spacing: .08em; opacity: .85; animation: cup .4s ease-out both }
+.ceremony .trophy { font-size: 96px; line-height: 1.1; filter: drop-shadow(0 0 24px rgba(247,215,116,.85)); animation: ctrophy .6s cubic-bezier(.2,1.6,.4,1) both }
+.ceremony .ctitle { font-size: 20px; font-weight: 800; color: #f7d774; margin-top: 4px; animation: cup .45s .15s ease-out both }
+.ceremony .cname { font-size: 38px; font-weight: 900; line-height: 1.15; margin: 6px 0; background: linear-gradient(180deg, #fff6c9, #f7d774 45%, #c88a1b); -webkit-background-clip: text; background-clip: text; color: transparent; animation: cname .55s .25s cubic-bezier(.2,1.4,.4,1) both }
+.ceremony .cgold { font-size: 22px; font-weight: 800; animation: cup .4s .4s ease-out both }
+.ceremony .crun { display: grid; gap: 4px; margin-top: 14px; font-size: 15px; opacity: .9; animation: cup .4s .5s ease-out both }
+.ceremony .cclose { margin-top: 18px; animation: cup .3s .6s ease-out both }
+.ceremony .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: cconf .7s ease-in both }
+@keyframes cfade { from { opacity: 0 } }
+@keyframes crays { from { opacity: 0; rotate: -25deg; scale: .6 } }
+@keyframes ctrophy { from { opacity: 0; transform: scale(.2) translateY(40px) } }
+@keyframes cname { from { opacity: 0; transform: scale(1.8); letter-spacing: .3em } }
+@keyframes cup { from { opacity: 0; transform: translateY(14px) } }
+@keyframes cconf { from { transform: translateY(0) rotate(0) } to { transform: translateY(105vh) rotate(540deg); opacity: .2 } }
+@media (prefers-reduced-motion: reduce) { .ceremony *, .ceremony { animation: none !important } }

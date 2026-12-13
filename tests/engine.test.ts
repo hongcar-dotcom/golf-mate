@@ -469,3 +469,45 @@ describe('한국식 배판', () => {
     expect(on.reports[8].deltas.A).toBe(15);
   });
 });
+
+describe('2026-12 추가 게임', () => {
+  const THREE = [P('A'), P('B'), P('C')];
+  it('나인스 5-3-1: 홀 순위대로 5·3·1G, 동타는 분할', () => {
+    const c = composeGames(['nines'], { players: THREE, holes: HOLES, seed: 's' });
+    const res = compute(c, mkRound({ 1: [3, 4, 5], 2: [4, 4, 5] }, { players: THREE, upto: 2 }));
+    // 1홀 A5 B3 C1, 2홀 A·B 공동 1위 (5+3)/2=4씩, C1
+    expect(res.reports[0].deltas).toMatchObject({ A: 5, B: 3, C: 1 });
+    expect(res.reports[1].deltas).toMatchObject({ A: 4, B: 4, C: 1 });
+    conservation(res);
+  });
+  it('아우디(4연속 파)·올림픽(5연속 파) 보너스는 정확히 4·5번째 홀에서', () => {
+    const c = composeGames(['audi'], { players: FOUR, holes: HOLES, seed: 's' });
+    // A: 1~5홀 파, B: 3홀 보기로 연속 끊김
+    const p3 = HOLES[2].par;
+    const res = compute(c, mkRound({ 3: [p3, p3 + 1, p3, p3] }, { upto: 5 }));
+    const audiOf = (h: number, p: string) => res.reports.find((r) => r.hole === h)!.deltas[p] ?? 0;
+    expect(audiOf(4, 'A')).toBe(10);
+    expect(audiOf(5, 'A')).toBe(20);
+    expect(audiOf(4, 'B')).toBe(0);
+    expect(audiOf(5, 'B')).toBe(0);
+    conservation(res);
+  });
+  it('트래시: 버디는 다른 3명 각자에게서 2G', () => {
+    const c = composeGames(['trash'], { players: FOUR, holes: HOLES, seed: 's' });
+    const res = compute(c, mkRound({ 1: [3, 4, 4, 4] }, { upto: 1 }));
+    expect(res.reports[0].deltas).toMatchObject({ A: 6, B: -2, C: -2, D: -2 });
+  });
+});
+
+import { ceremonyData } from '../src/ui/Ceremony';
+describe('시상식 형식', () => {
+  const round = (ids: string[], data: RoundData) => ({ id: 'r', config: composeGames(ids, { players: data.players, holes: HOLES, seed: 's' }), data, status: 'done' } as never);
+  it('고정 2:2 팀전은 팀 시상, 1:3은 독고다이, 스킨스는 개인', () => {
+    const data = mkRound({ 1: [3, 4, 5, 5] });
+    const t = round(['team_scratch'], data); const rt = ceremonyData(t, compute((t as { config: GameConfig }).config, data));
+    expect(rt.kind).toBe('team'); expect(rt.winners.sort()).toEqual(['A', 'B']);
+    const l = round(['hussein13'], data); expect(ceremonyData(l, compute((l as { config: GameConfig }).config, data)).kind).toBe('lone');
+    const s = round(['skins'], data); const rs = ceremonyData(s, compute((s as { config: GameConfig }).config, data));
+    expect(rs.kind).toBe('solo'); expect(rs.winners).toEqual(['A']);
+  });
+});

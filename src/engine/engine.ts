@@ -186,6 +186,8 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
       st.birdie = d <= -1 ? st.birdie + 1 : 0;
       st.prevBogeyPlus = d >= 1;
       if (st.par > 0 && st.par % 3 === 0) add('PAR_STREAK3');
+      if (st.par === 4) add('PAR_STREAK4'); // 아우디(링 4개)
+      if (st.par === 5) add('PAR_STREAK5'); // 올림픽(오륜)
       if (st.birdie > 0 && st.birdie % 2 === 0) add('BIRDIE_STREAK2');
       if (d <= -1 && h === lastHoleNo) add('LAST_HOLE_BIRDIE');
       ctx.events[p] = ev;
@@ -786,11 +788,11 @@ export const EVENT_LABELS: Record<string, string> = {
   MISSION_OK: '미션 성공', CUSTOM: '사용자 이벤트',
   HOLE_IN_ONE: '홀인원', ALBATROSS: '알바트로스', EAGLE: '이글', BIRDIE: '버디', PAR: '파', BOGEY: '보기', DOUBLE_BOGEY: '더블보기',
   TRIPLE_PLUS: '트리플보기 이상', DOUBLE_PAR: '더블파', THREE_PUTT: '3퍼트 이상', FOUR_PUTT: '4퍼트 이상', ONE_PUTT: '1퍼트', NO_PUTT: '노퍼트(칩인 등)',
-  PAR_STREAK3: '3연속 파 이상', BIRDIE_STREAK2: '연속 버디', FIRST_BIRDIE: '첫 버디', LAST_HOLE_BIRDIE: '마지막 홀 버디', BOUNCE_BACK: '바운스 백',
+  PAR_STREAK3: '3연속 파 이상', PAR_STREAK4: '아우디(4연속 파 이상)', PAR_STREAK5: '올림픽(5연속 파 이상)', BIRDIE_STREAK2: '연속 버디', FIRST_BIRDIE: '첫 버디', LAST_HOLE_BIRDIE: '마지막 홀 버디', BOUNCE_BACK: '바운스 백',
 };
 export function eventLabel(code: string) { return EVENT_LABELS[code] ?? code; }
 
 export const DERIVED_EVENTS = new Set<string>(['HOLE_IN_ONE', 'ALBATROSS', 'EAGLE', 'BIRDIE', 'PAR', 'BOGEY', 'DOUBLE_BOGEY', 'TRIPLE_PLUS', 'DOUBLE_PAR',
-  'THREE_PUTT', 'FOUR_PUTT', 'ONE_PUTT', 'NO_PUTT', 'PAR_STREAK3', 'BIRDIE_STREAK2', 'FIRST_BIRDIE', 'LAST_HOLE_BIRDIE', 'BOUNCE_BACK']);
+  'THREE_PUTT', 'FOUR_PUTT', 'ONE_PUTT', 'NO_PUTT', 'PAR_STREAK3', 'PAR_STREAK4', 'PAR_STREAK5', 'BIRDIE_STREAK2', 'FIRST_BIRDIE', 'LAST_HOLE_BIRDIE', 'BOUNCE_BACK']);
 /** 퍼트 입력이 있어야 판정 가능한 이벤트 */
 export const PUTT_EVENTS = new Set<string>(['THREE_PUTT', 'FOUR_PUTT', 'ONE_PUTT', 'NO_PUTT']);
