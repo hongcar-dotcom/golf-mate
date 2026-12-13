@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { AppState, Action, SavedRound } from './store';
 import type { EngineResult } from '../engine/types';
 
@@ -9,6 +10,8 @@ export interface Ctx {
   toast: (msg: string) => void;
   tab: Tab;
   sub: string;
+  /** 함께하기: 코드로 참가 창 열기 */
+  openJoin?: () => void;
 }
 export type Tab = 'home' | 'game' | 'score' | 'nineteen' | 'my';
 export const AppCtx = createContext<Ctx>(null as never);
@@ -21,13 +24,15 @@ export function playerName(r: SavedRound, id: string) { return r.data.players.fi
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   if (!open) return null;
-  return (
+  // 화면 최상위에 띄움(고정 헤더 안에서 열어도 하단 메뉴에 가려지지 않게)
+  return createPortal(
     <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="row between"><h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2><button className="btn sm ghost" onClick={onClose}>닫기</button></div>
         <div style={{ marginTop: 12 }}>{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

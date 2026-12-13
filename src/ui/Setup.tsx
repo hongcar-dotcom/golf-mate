@@ -190,19 +190,19 @@ function PlayersStep({ r, upd, rebuild }: StepProps) {
       {state.groups.length > 0 && <div className="row" style={{ marginBottom: 8 }}>
         {state.groups.map((g) => <button key={g.id} className="chip" onClick={() => {
           const members = g.memberIds.map((id) => state.friends.find((f) => f.id === id)).filter(Boolean) as Player[];
-          if (members.length >= 2) { rebuild(g.defaultGames.length ? g.defaultGames : r.gameIds, members.slice(0, 4).map((m) => ({ ...m }))); upd({ groupId: g.id }); }
+          if (members.length >= 2) { rebuild(g.defaultGames.length ? g.defaultGames : r.gameIds, members.slice(0, 5).map((m) => ({ ...m }))); upd({ groupId: g.id }); }
         }}>모임: {g.name}</button>)}
       </div>}
       {state.friends.length > 0 && <div className="events" style={{ marginBottom: 10 }}>
         {state.friends.filter((f) => !ps.some((p) => p.id === f.id)).slice(0, 12).map((f) => <button key={f.id} className="chip" onClick={() => {
-          if (ps.length < 4) setPlayers([...ps, { ...f }]);
+          if (ps.length < 5) setPlayers([...ps, { ...f }]);
           else { const i = ps.findIndex((p) => isDefaultName(p.name)); if (i >= 0) edit(i, { ...f }); }
         }}>+ {f.name}</button>)}
       </div>}
       <div className="pgrid">
         {ps.map((p, i) => <PlayerTile key={p.id} p={p} i={i} canDelete={ps.length > 2}
           edit={(x) => edit(i, x)} onDelete={() => setPlayers(ps.filter((_, j) => j !== i))} onSave={() => dispatch({ t: 'upsertFriend', p: { ...p } })} />)}
-        {ps.length < 4 && <button className="ptile add" style={{ ['--pc' as string]: playerColor(ps.length) }}
+        {ps.length < 5 && <button className="ptile add" style={{ ['--pc' as string]: playerColor(ps.length) }}
           onClick={() => setPlayers([...ps, { id: uid('p'), name: `골퍼${ps.length + 1}`, handicap: 18 }])}><span className="plus">+</span>참가자 추가</button>}
       </div>
       <p className="small mute" style={{ margin: '8px 2px 0' }}>이름·핸디 칸을 누르면 기본값이 지워져 바로 입력돼요. 핸디는 게임용 간편값(공식 아님). 성별·골프 성향·MBTI·생년월일은 모두 선택이라 비워 둬도 다음으로 넘어가요.</p>

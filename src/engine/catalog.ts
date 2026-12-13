@@ -401,6 +401,19 @@ export const GAMES: GameDef[] = [
 
 export const GAMES_BY_ID: Record<string, GameDef> = Object.fromEntries(GAMES.map((x) => [x.id, x]));
 
+// 5인 라운딩: 2:2 팀 게임·울프(4인 전용)가 아닌 게임은 5명까지 허용(전 게임 5인 GOLD 보존 테스트로 확인)
+{
+  const holes: HoleInfo[] = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: [4, 4, 3, 5, 4, 4, 3, 4, 5][i % 9], si: null }));
+  const ctx: BuildCtx = { players: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id, handicap: 18 })), holes, seed: 'five' };
+  for (const d of GAMES) {
+    if (d.maxPlayers !== 4 || d.id === 'wolf' || !d.build) continue;
+    const team = d.build(ctx).slots.some((x) => x.comp.kind === 'teamMatch' || (x.comp.kind === 'skins' && !!x.comp.team));
+    if (team) continue;
+    d.maxPlayers = 5;
+    if (d.players === '4명') d.players = '2~5명';
+  }
+}
+
 function avg(a: number[]) { return a.reduce((s, x) => s + x, 0) / a.length; }
 
 export const VERIFICATION_LABEL: Record<Verification, string> = {

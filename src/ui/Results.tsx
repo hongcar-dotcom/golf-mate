@@ -11,7 +11,7 @@ import { SettleShare } from './Betting';
 import { Ceremony, useCeremony } from './Ceremony';
 import { roundMvp, personalHighlights } from '../lib/stats';
 
-const COLORS = ['#0f3d2e', '#c9a96e', '#3f7cac', '#b3261e'];
+const COLORS = ['#0f3d2e', '#c9a96e', '#3f7cac', '#b3261e', '#8e44ad'];
 
 export default function Results({ round: r }: { round: SavedRound }) {
   const { dispatch, go, toast } = useApp();
@@ -127,10 +127,10 @@ function GoldChart({ r, res }: { r: SavedRound; res: ReturnType<typeof compute> 
         <svg viewBox={`0 0 ${w} ${H}`}>
           {[lo, (lo + hi) / 2, hi].map((v) => <g key={v}><line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={L - 6} y={y(v) + 4} fontSize="11" textAnchor="end" fill="var(--mute)">{Math.round(v)}</text></g>)}
           {hist.map((hh, i) => (i % (w < 400 ? 6 : 3) === 0 || hh.hole === 19) ? <text key={i} x={x(i)} y={H - 8} fontSize="11" textAnchor="middle" fill="var(--mute)">{hh.hole === 0 ? '시작' : hh.hole === 19 ? '정산' : hh.hole}</text> : null)}
-          {r.data.players.map((p, k) => <polyline key={p.id} fill="none" stroke={COLORS[k % 4]} strokeWidth="2.5" points={hist.map((hh, i) => `${x(i)},${y(hh.balances[p.id])}`).join(' ')} />)}
+          {r.data.players.map((p, k) => <polyline key={p.id} fill="none" stroke={COLORS[k % 5]} strokeWidth="2.5" points={hist.map((hh, i) => `${x(i)},${y(hh.balances[p.id])}`).join(' ')} />)}
         </svg>
       </div>
-      <div className="row small">{r.data.players.map((p, k) => <span key={p.id}><span style={{ display: 'inline-block', width: 12, height: 4, background: COLORS[k % 4], verticalAlign: 'middle', marginRight: 4 }} />{p.name}</span>)}</div>
+      <div className="row small">{r.data.players.map((p, k) => <span key={p.id}><span style={{ display: 'inline-block', width: 12, height: 4, background: COLORS[k % 5], verticalAlign: 'middle', marginRight: 4 }} />{p.name}</span>)}</div>
     </>
   );
 }

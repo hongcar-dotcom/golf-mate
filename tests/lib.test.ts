@@ -103,8 +103,8 @@ describe('최근 3경기 스코어', () => {
     expect(recentAverage([])).toBeNull();
     expect(recentAverage(undefined)).toBeNull();
   });
-  it('색 순서: 파랑·빨강·노랑·초록', () => {
-    expect(PLAYER_COLORS).toEqual(['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55']);
+  it('색 순서: 파랑·빨강·노랑·초록·보라(5인)', () => {
+    expect(PLAYER_COLORS).toEqual(['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55', '#8e44ad']);
   });
 });
 

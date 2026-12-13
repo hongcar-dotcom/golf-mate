@@ -9,6 +9,7 @@ import GameLib from './GameLib';
 import Nineteen from './Nineteen';
 import MyGolf from './MyGolf';
 import { applyPrefs, loadPrefs, watchSystemTheme } from './prefs';
+import { LiveCtx, useLiveProvider, Bubbles, JoinSheet } from './Live';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'HOME' }, { id: 'game', label: 'GAME' }, { id: 'score', label: 'SCORE' }, { id: 'nineteen', label: '19번 홀' }, { id: 'my', label: 'MY GOLF' },
@@ -21,7 +22,7 @@ function readHash(): { tab: Tab; sub: string } {
 }
 
 export default function App() {
-  const [state, dispatch] = useStore();
+  const [state, rawDispatch] = useStore();
   const [{ tab, sub }, setRoute] = useState(readHash);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -48,6 +49,14 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
   const toast = useCallback((m: string) => { setMsg(m); setTimeout(() => setMsg(null), 2600); }, []);
+  const { live, dispatch } = useLiveProvider(state, rawDispatch, toast);
+  // 초대 링크(#join-코드)로 들어오면 참가 창을 띄움
+  const [joinCode, setJoinCode] = useState<string | null>(() => (typeof location !== 'undefined' && location.hash.startsWith('#join-') ? location.hash.slice(6) : null));
+  useEffect(() => {
+    const on = () => { if (location.hash.startsWith('#join-')) setJoinCode(location.hash.slice(6)); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
 
   const active = state.rounds.find((r) => r.id === state.activeRoundId) ?? null;
 
@@ -61,7 +70,8 @@ export default function App() {
   else body = <MyGolf />;
 
   return (
-    <AppCtx.Provider value={{ state, dispatch, go, toast, tab, sub }}>
+    <LiveCtx.Provider value={live}>
+    <AppCtx.Provider value={{ state, dispatch, go, toast, tab, sub, openJoin: () => setJoinCode('') }}>
       {IS_TEST && <div className="testbar" role="note">테스트 버전 — 실제 앱 기록과 분리되어 있습니다</div>}
       <div className="app">{body}</div>
       <nav className="nav" aria-label="주 메뉴"><div className="in">
@@ -72,7 +82,10 @@ export default function App() {
         ))}
       </div></nav>
       {msg && <div className="toast" role="status">{msg}</div>}
+      <Bubbles />
+      <JoinSheet open={joinCode != null} initial={joinCode ?? ''} onClose={() => { setJoinCode(null); if (location.hash.startsWith('#join-')) go('score'); }} />
     </AppCtx.Provider>
+    </LiveCtx.Provider>
   );
 }
 

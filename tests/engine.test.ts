@@ -568,3 +568,31 @@ describe('개인 통계·배지·MVP', () => {
     expect(personalHighlights(rs[1].data, 'A')[0].badge.text).toContain('이글');
   });
 });
+
+describe('5인 라운딩', () => {
+  it('5명 허용 게임은 모두 오류 없이 계산되고 GOLD 합계가 보존된다', async () => {
+    const { GAMES, composeGames: cg } = await import('../src/engine/catalog');
+    const { validateConfig: vc, defaultHoles: dh } = await import('../src/engine/composer');
+    const players = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({ id, name: id, handicap: 8 + i * 4 }));
+    const holes = dh();
+    const inputs: RoundData['inputs'] = {};
+    holes.forEach((h, i) => { inputs[h.number] = { scores: Object.fromEntries(players.map((p, j) => [p.id, { strokes: h.par + ((i * 7 + j * 3) % 4) - 1, putts: 2 }])) }; });
+    const five = GAMES.filter((g) => g.implementation === 'engine' && g.maxPlayers >= 5);
+    expect(five.length).toBeGreaterThan(30);
+    for (const g of five) {
+      const solo = cg([g.id], { players, holes, seed: 's' });
+      const ids = solo.slots.some((s) => s.role === 'main') ? [g.id] : ['stroke', g.id];
+      const config = cg(ids, { players, holes, seed: 's' });
+      expect(vc(config, players).filter((c) => c.level === 'error'), g.id).toEqual([]);
+      const res = compute(config, { players, holes, inputs, seed: 's', predictions: Object.fromEntries(players.map((p) => [p.id, 85])) });
+      const sum = Object.values(res.balances).reduce((a, b) => a + b, 0);
+      expect(Math.abs(sum), g.id).toBeLessThan(1e-9);
+      for (const p of players) expect(Number.isFinite(res.balances[p.id]), g.id).toBe(true);
+    }
+  });
+  it('2:2 팀 게임과 울프는 5명에서 선택되지 않는다', async () => {
+    const { GAMES_BY_ID } = await import('../src/engine/catalog');
+    for (const id of ['team_match', 'vegas_kr', 'rot3', 'wolf', 'ppopgi']) expect(GAMES_BY_ID[id].maxPlayers, id).toBe(4);
+    for (const id of ['skins', 'stroke', 'oppa33h', 'hussein13', 'nearest']) expect(GAMES_BY_ID[id].maxPlayers, id).toBe(5);
+  });
+});

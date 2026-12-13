@@ -7,8 +7,8 @@ import { RULE_PRESETS } from '../lib/rules';
 import type { Player } from '../engine/types';
 
 /** 참가자 4명 고유 색(1~4사분면) */
-export const PLAYER_COLORS = ['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55']; // 파랑·빨강·노랑·초록
-export const playerColor = (i: number) => PLAYER_COLORS[((i % 4) + 4) % 4];
+export const PLAYER_COLORS = ['#2f6fd6', '#d9484f', '#e3b008', '#1f9d55', '#8e44ad']; // 파랑·빨강·노랑·초록·보라(5인)
+export const playerColor = (i: number) => PLAYER_COLORS[((i % 5) + 5) % 5];
 /** 자동으로 붙은 기본 이름(골퍼1 등)인지 — 누르면 비워 바로 입력할 수 있게 */
 export const isDefaultName = (name: string) => /^골퍼\s?\d+$/.test(name.trim());
 /** 이름 입력을 비운 채 나가면 기본 이름으로 되돌림 */

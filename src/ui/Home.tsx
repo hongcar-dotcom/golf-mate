@@ -25,7 +25,7 @@ function Trend({ scores }: { scores: number[] }) {
 }
 
 export default function Home() {
-  const { state, dispatch, go, toast } = useApp();
+  const { state, dispatch, go, toast, openJoin } = useApp();
   const playing = state.rounds.find((r) => r.status === 'playing');
   const done = state.rounds.filter((r) => r.status === 'done');
   const last = state.rounds.find((r) => r.status !== 'setup');
@@ -33,10 +33,15 @@ export default function Home() {
   const me = guessMe(stats);
 
   const start = () => {
-    const draft = state.rounds.find((r) => r.status === 'setup');
-    if (draft) dispatch({ t: 'setActive', id: draft.id });
-    else { const d = newDraft(state); dispatch({ t: 'upsertRound', round: d }); dispatch({ t: 'setActive', id: d.id }); }
+    // 새 라운딩은 항상 빈 설정부터(시작 안 한 이전 설정은 정리)
+    for (const r of state.rounds) if (r.status === 'setup') dispatch({ t: 'deleteRound', id: r.id });
+    const d = newDraft(state); dispatch({ t: 'upsertRound', round: d }); dispatch({ t: 'setActive', id: d.id });
     go('game', 'setup');
+  };
+  // 바로가기(골프장·AI 추천)는 작성 중인 설정이 있으면 이어서
+  const resume = () => {
+    const draft = state.rounds.find((r) => r.status === 'setup');
+    if (draft) { dispatch({ t: 'setActive', id: draft.id }); go('game', 'setup'); } else start();
   };
   const again = () => {
     if (!last) return;
@@ -57,8 +62,8 @@ export default function Home() {
 
   const quick: { icon: Parameters<typeof Icon>[0]['name']; label: string; on: () => void; off?: boolean }[] = [
     { icon: 'replay', label: '지난 라운딩 다시', on: again, off: !last },
-    { icon: 'gps', label: '골프장 찾기', on: start },
-    { icon: 'spark', label: 'AI 게임 추천', on: start },
+    { icon: 'gps', label: '골프장 찾기', on: resume },
+    { icon: 'spark', label: 'AI 게임 추천', on: resume },
     { icon: 'invite', label: '친구 초대', on: invite },
     { icon: 'group', label: `우리 모임 ${state.groups.length}`, on: () => go('my', 'groups') },
     { icon: 'tool', label: '게임 제작소', on: () => go('game', 'workshop') },
@@ -89,6 +94,7 @@ export default function Home() {
           ? <button className="cta" onClick={() => { dispatch({ t: 'setActive', id: playing.id }); go('score'); }}><Icon name="play" />이어서 스코어 입력</button>
           : <button className="cta" onClick={start}><Icon name="play" />오늘 라운딩 시작</button>}
         {playing && <button className="cta sec" onClick={start}>새 라운딩 준비</button>}
+        <button className="cta sec" onClick={() => openJoin?.()}>🔑 코드로 참가 · 동반자 방 들어가기</button>
       </section>
       <div className="wrap">
         {!storageAvailable() && <div className="card lv-warn small">이 브라우저에서는 저장소를 사용할 수 없어 새로고침하면 기록이 사라질 수 있습니다.</div>}

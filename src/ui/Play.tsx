@@ -4,6 +4,7 @@ import { mulliganStatus } from '../lib/mulligan';
 import { giveUpStrokes } from '../lib/rules';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, G, signed, playerName, ranking } from './common';
+import { LiveBar, CheckLine, CellBy, HoleStrip, ReactBar, FeedList, useLive } from './Live';
 import type { SavedRound } from './store';
 import { compute, eventLabel, DERIVED_EVENTS, PUTT_EVENTS } from '../engine/engine';
 import { scoreName } from '../engine/scoring';
@@ -11,7 +12,7 @@ import type { EventCode, HoleScore, ManualEvent, RoundData } from '../engine/typ
 import { parseVoice } from '../lib/voice';
 import { holeHighlights, teamBoard, type Badge } from '../lib/highlights';
 
-type View = 'input' | 'board' | 'rank' | 'card' | 'why';
+type View = 'talk' | 'input' | 'board' | 'rank' | 'card' | 'why';
 
 export function manualEventsFor(r: SavedRound): ManualEvent[] {
   const s = new Set<string>();
@@ -35,6 +36,7 @@ const PEN_CODES = new Set(['OB', 'BUNKER', 'HAZARD', 'TREE', 'CARTPATH', 'PRACTI
 
 export default function Play({ round: r }: { round: SavedRound }) {
   const { dispatch, go, toast } = useApp();
+  const live = useLive();
   const [view, setView] = useState<View>('input');
   const [armWd, setArmWd] = useState<string | null>(null);
   const [cele, setCele] = useState<{ hole: number; items: { name: string; b: Badge }[] } | null>(null);
@@ -93,6 +95,12 @@ export default function Play({ round: r }: { round: SavedRound }) {
 
   function confirmAndNext() {
     for (const p of active) if (saved(p.id)?.strokes == null) setScore(p.id, cur(p.id));
+    // 함께하기: 점수 기록 뒤에 확인 표시(확인 시각이 마지막 수정 이후여야 유효)
+    if (r.live) {
+      const last = Math.max(0, ...active.map((p) => r.live!.stamps[`${h}_${p.id}`]?.at ?? 0)); // 방금 입력한 칸은 아직 반영 전이라 '내 확인'은 항상 새로
+      const mine = live.checks[h]?.[live.device];
+      if (mine == null || mine < last || !holeDone) live.confirmHole(h, `✅ ${h}번 홀 확인 · ${active.map((p) => `${p.name} ${val(p.id)}`).join(' · ')}`);
+    }
     const row = hl.byHole[h];
     const items = active.flatMap((p) => (row?.[p.id]?.badges ?? []).filter((b) => b.tier >= 2).map((b) => ({ name: p.name, b })))
       .sort((a, b) => b.b.tier - a.b.tier);
@@ -138,6 +146,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
         <button aria-label="다음 홀" disabled={hIdx === holes.length - 1 || !holeDone} onClick={() => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: holes[hIdx + 1].number } })}>›</button>
       </div>
       {board && board.fixed && <TeamBar r={r} b={board} />}
+      <LiveBar r={r} />
       </div>
       <div className="status num" aria-live="polite">
         {r.config.poolFunding === 'contribute' && <span className="pill">공동 풀 {G(pool)}{res.balances.EVENT_POOL ? ` · 이벤트 ${G(res.balances.EVENT_POOL)}` : ''}</span>}
@@ -150,10 +159,12 @@ export default function Play({ round: r }: { round: SavedRound }) {
       </div>
       <div className="wrap">
         <div className="row" role="tablist">
-          {([['input', '입력'], ['board', '판돈 현황'], ['rank', '순위'], ['card', '스코어카드'], ['why', '계산 근거']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
+          {([['input', '입력'], ...(r.live ? [['talk', `💬 톡${live.feed.length ? ` ${live.feed.length}` : ''}`]] as const : []), ['board', '판돈 현황'], ['rank', '순위'], ['card', '스코어카드'], ['why', '계산 근거']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
         </div>
 
+        {view === 'talk' && <FeedList r={r} />}
         {view === 'input' && <>
+          {r.live && <HoleStrip r={r} onPick={(n) => dispatch({ t: 'patchRound', id: r.id, patch: { currentHole: n } })} />}
           {teamChanged && <div className="teamchange" key={`tc${h}`} role="status">🔀 팀 체인지! 이번 홀부터 새 팀입니다</div>}
           {teams && <div className="card small" style={{ padding: 10 }}><b>이번 홀 팀</b> · <span style={{ color: 'var(--green)' }}>{teams[0].map((id) => playerName(r, id)).join('+')}</span> vs <span style={{ color: 'var(--gold2)' }}>{teams[1].map((id) => playerName(r, id)).join('+')}</span></div>}
           {manual && active.length === 4 && <div className="card" style={{ padding: 10 }}>
@@ -222,6 +233,7 @@ export default function Play({ round: r }: { round: SavedRound }) {
                     toast(`${p.name} 홀 포기 → ${v}타 (${giveUp === 'doublePar' ? '양파' : giveUp === 'last' ? '꼴찌 점수' : '꼴찌 +1'}). 다른 분 점수를 먼저 넣고 누르세요`);
                   }}>🏳️ 홀 포기</button>}
                 </div>}
+                <CellBy r={r} h={h} pid={p.id} />
                 <div className="row between small mute">
                   <span>오늘 {res.totals[p.id]?.gross ?? 0}타 / {res.totals[p.id]?.holes ?? 0}홀</span>
                   <button className="btn sm ghost" onClick={() => {
@@ -232,6 +244,8 @@ export default function Play({ round: r }: { round: SavedRound }) {
               </div>
             );
           })}
+          <CheckLine r={r} h={h} />
+          {r.live && <ReactBar />}
           <HoleCard r={r} h={h} teams={teams} row={hl.byHole[h]} res={res} />
           <CardsBox r={r} res={res} />
           <div className="foot-actions">
