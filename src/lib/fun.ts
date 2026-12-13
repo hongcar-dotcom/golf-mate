@@ -1,7 +1,11 @@
 // 재미 기능: MBTI 팀 짜기, 생년월일 사주(일간) 음양오행 추천.
 // 오락용이며 과학적 근거가 없음을 화면에 함께 표시한다. 결과는 시드로 재현 가능(다시 섞기 = 시드 변경).
 
-export interface FunPlayer { id: string; name: string; mbti?: string; birth?: string }
+import { STEMS, BRANCHES, sajuChart, sajuMatch, type Element } from './saju';
+export { STEMS, BRANCHES };
+export type { Element };
+
+export interface FunPlayer { id: string; name: string; mbti?: string; birth?: string; birthTime?: string }
 
 /** 결정적 난수(시드 문자열 → 0~1) */
 export function seeded(seed: string) {
@@ -63,9 +67,6 @@ export function mbtiTeams(players: FunPlayer[], seed: string): FunTeams | null {
 }
 
 // ───────── 사주(일간) 음양오행 ─────────
-export const STEMS = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
-export const BRANCHES = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
-export type Element = '목' | '화' | '토' | '금' | '수';
 const STEM_EL: Element[] = ['목', '목', '화', '화', '토', '토', '금', '금', '수', '수'];
 export const EL_HANJA: Record<Element, string> = { 목: '木', 화: '火', 토: '土', 금: '金', 수: '水' };
 export const EL_EMOJI: Record<Element, string> = { 목: '🌳', 화: '🔥', 토: '⛰️', 금: '⚙️', 수: '💧' };
@@ -131,25 +132,25 @@ export interface MatchPlayer extends FunPlayer { handicap: number; gender?: 'M' 
 export interface BestTeams { teams: [string[], string[]]; reasons: string[]; hcp: [number, number]; used: string[] }
 
 /** 4명을 3가지 2:2 조합 중 점수가 가장 높은 것으로 배정. 입력 안 한 항목은 점수에서 빠진다.
- *  점수 = −2×(팀 핸디 합 차이) + 혼성 팀 6점(남2·여2일 때) + MBTI 다른 글자 1점 + 오행 상생 3·같음 1·음양 조화 1 */
+ *  점수 = −2×(팀 핸디 합 차이) + 혼성 팀 6점(남2·여2일 때) + MBTI 다른 글자 1점 + 사주 궁합(천간합 4·상생 3·같음 1·상극 −4·일지 합 2·충 −3·띠 삼합 1·충 −1) */
 export function bestTeams(players: MatchPlayer[]): BestTeams | null {
   if (players.length !== 4) return null;
   const sumH = (t: MatchPlayer[]) => t.reduce((s, p) => s + (Number.isFinite(p.handicap) ? p.handicap : 0), 0);
   const genders = players.map((p) => p.gender).filter((g) => g === 'M' || g === 'F');
   const useGender = genders.length === 4 && genders.filter((g) => g === 'M').length === 2;
   const mb = (p: MatchPlayer) => (isMbti(p.mbti) ? p.mbti!.toUpperCase() : null);
-  const dp = (p: MatchPlayer) => dayPillar(p.birth ?? '');
+  const dp = (p: MatchPlayer) => sajuChart(p.birth ?? '', p.birthTime);
   const pairScore = (a: MatchPlayer, b: MatchPlayer) => {
     let s = 0; const why: string[] = [];
     if (useGender && a.gender !== b.gender) { s += 6; why.push('남녀 혼성'); }
     const ma = mb(a), mbb = mb(b);
     if (ma && mbb) { const d = diff(ma, mbb); s += d; why.push(d >= 3 ? `MBTI 정반대 케미(${ma}·${mbb})` : d === 0 ? `MBTI 쌍둥이(${ma})` : `MBTI ${d}글자 보완(${ma}·${mbb})`); }
-    const da = dp(a), db = dp(b);
-    if (da && db) {
-      const r = relation(da.element, db.element);
-      s += r === '상생' ? 3 : r === '같음' ? 1 : 0;
-      if (da.yang !== db.yang) s += 1;
-      why.push(`오행 ${da.element}·${db.element} ${r}${da.yang !== db.yang ? '·음양 조화' : ''}`);
+    const ca = sajuChart(a.birth ?? '', a.birthTime), cb = sajuChart(b.birth ?? '', b.birthTime);
+    if (ca && cb) {
+      // 사주 궁합: 천간합·상생 가점, 상극·일지 충 감점(같은 팀 피하기)
+      const m = sajuMatch(ca, cb);
+      s += m.score;
+      why.push(`사주 ${m.why[0]}`);
     }
     return { s, why };
   };

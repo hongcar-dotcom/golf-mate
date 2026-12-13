@@ -502,3 +502,30 @@ input[type=date] { width: 100%; min-height: 48px; padding: 0 12px; font-size: 16
 .bubbles { top: calc(8px + env(safe-area-inset-top)); gap: 6px }
 .reactbar { margin: 0 }
 .lavs { padding: 10px 12px 10px 4px }
+
+/* ═════════ 사주팔자 ═════════ */
+.sj-mini { display: grid; gap: 4px; justify-items: center; width: 100%; padding: 8px 4px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--card2); color: var(--ink); cursor: pointer }
+.sj-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100% }
+.sj-col { display: grid; gap: 3px }
+.sj-cell { --ec: #888; display: grid; place-items: center; min-height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--ec) 16%, var(--card)); border: 1.5px solid var(--ec); line-height: 1.05; padding: 2px 0 }
+.sj-cell b { font-size: 18px; font-family: 'Noto Serif KR', 'Noto Sans KR', serif; color: var(--ink) }
+.sj-cell small { font-size: 11px; font-weight: 700; color: var(--ec) }
+.sj-cell.me { box-shadow: 0 0 0 2px var(--pri) }
+.sj-none { display: grid; place-items: center; min-height: 63px; border-radius: 8px; border: 1.5px dashed var(--line); color: var(--mute); font-size: 13px }
+.sj-none.big { min-height: 120px; font-size: 12px; text-align: center }
+.sj-table { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px }
+.sj-tcol { display: grid; gap: 4px; justify-items: stretch; text-align: center }
+.sj-tcol .sj-cell { min-height: 64px } .sj-tcol .sj-cell b { font-size: 28px }
+.sj-lab { font-weight: 800; font-size: 13px }
+.sj-dm { padding: 12px 14px; border-radius: var(--r2); background: color-mix(in srgb, var(--champagne) 18%, var(--card)); border: 1px solid var(--champagne); line-height: 1.55 }
+.sj-h { margin: 14px 0 6px; font-size: 16px }
+.sj-bars { display: grid; gap: 6px }
+.sj-bar { display: grid; grid-template-columns: 56px 1fr 20px; gap: 8px; align-items: center; font-size: 14px }
+.sj-bar i { height: 12px; border-radius: 6px; background: var(--soft); overflow: hidden } .sj-bar i b { display: block; height: 100% }
+.sj-lucky { margin-top: 8px; padding: 10px 12px; border-radius: var(--r2); background: var(--soft); font-size: 14px }
+.sj-panel { display: grid; gap: 10px; margin-top: 8px }
+.sj-person { display: grid; gap: 6px; padding: 10px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--card) }
+.sj-pairs { display: grid; gap: 6px }
+.sj-pair { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--card2); border-left: 4px solid var(--line) }
+.sj-pair.good { border-left-color: var(--good) } .sj-pair.bad { border-left-color: var(--bad) }
+.ptile input[type=time] { width: 100%; min-height: 44px; padding: 0 8px; font-size: 16px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--card2); color: var(--ink) }

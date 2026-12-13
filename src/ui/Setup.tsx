@@ -5,6 +5,7 @@ import { newDraft, playerColor, isDefaultName, finalizeName, parseHandicap } fro
 import { ConfigEditor } from './ConfigEditor';
 import { BapanEditor } from './Betting';
 import { FunCard } from './Fun';
+import { SajuMini } from './Saju';
 import { MBTI_TYPES } from '../lib/fun';
 import { GAMES, GAMES_BY_ID, composeGames } from '../engine/catalog';
 import { validateConfig } from '../engine/composer';
@@ -167,7 +168,9 @@ function PlayerTile({ p, i, canDelete, edit, onDelete, onSave }: {
       {<div className="pdetail">
         <label className="f">골프 성향<select value={p.style ?? ''} onChange={(e) => edit({ style: e.target.value })}><option value="">선택 안 함</option>{STYLES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="f">MBTI<select value={p.mbti ?? ''} onChange={(e) => edit({ mbti: e.target.value || undefined })}><option value="">미입력</option>{MBTI_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
-        <label className="f">생년월일(음양오행)<input type="date" min="1900-01-01" max="2100-12-31" value={p.birth ?? ''} onChange={(e) => edit({ birth: e.target.value || undefined })} /></label>
+        <label className="f">생년월일(양력)<input type="date" min="1900-01-01" max="2100-12-31" value={p.birth ?? ''} onChange={(e) => edit({ birth: e.target.value || undefined })} /></label>
+        {p.birth && <label className="f">태어난 시간(선택)<input type="time" value={p.birthTime ?? ''} onChange={(e) => edit({ birthTime: e.target.value || undefined })} /></label>}
+        <SajuMini name={p.name} birth={p.birth} time={p.birthTime} />
       </div>}
     </div>
   );

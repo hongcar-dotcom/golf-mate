@@ -12,9 +12,10 @@ export interface Player {
   recentScores?: number[];
   officialIndex?: number | null;
   style?: string;
-  /** 재미 기능용(선택): MBTI 4글자, 생년월일 YYYY-MM-DD */
+  /** 재미 기능용(선택): MBTI 4글자, 생년월일 YYYY-MM-DD(양력), 태어난 시각 HH:MM */
   mbti?: string;
   birth?: string;
+  birthTime?: string;
 }
 
 export interface HoleInfo {
