@@ -69,7 +69,31 @@ export default function Setup() {
     upd({ gameIds: ids, config: { ...composeGames(ids, { players, holes, seed: r.data.seed }), bapan: r.config.bapan }, ...extra, data: { ...r.data, players, holes } });
 
   const errors = validateConfig(r.config, r.data.players).filter((c) => c.level === 'error');
-  const allAgreed = r.data.players.every((p) => r.rules.agreedBy.includes(p.id));
+  function startRound() {
+    if (errors.length) return;
+    const now = Date.now();
+    // 골프장 자동 저장(사용자 입력 데이터 + 현재 위치)
+    let courseId = r.courseId;
+    if (r.courseName.trim()) {
+      const ex = state.courses.find((c) => c.id === r.courseId);
+      courseId = ex?.id ?? uid('c');
+      const f = r.front ?? 'OUT', b = r.back ?? 'IN';
+      dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region || r.courseInfo || '', holes: r.data.holes.map((h) => ({ ...h })),
+        source: ex?.source ?? '사용자 입력', addedAt: ex?.addedAt ?? now, lat: ex?.lat ?? r.courseLoc?.lat ?? null, lng: ex?.lng ?? r.courseLoc?.lng ?? null,
+        nines: mergeNines(ex ? ninesOf(ex) : [], r.data.holes, f, b) } });
+    }
+    if (r.courseName.trim() && shareEnabled() && shareOn()) {
+      const f = r.front ?? 'OUT', b = r.back ?? 'IN';
+      const mine = mergeNines([], r.data.holes, f, b).map((n) => ({ name: n.name, holes: n.holes.map((h) => ({ par: h.par, white: h.white ?? null, obL: !!h.obL, obR: !!h.obR })) })).filter(hasUserData);
+      if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now, by: shareName() || null });
+    }
+    const slots = r.config.slots;
+    upd({ status: 'playing', startedAt: now, currentHole: r.data.holes[0].number, courseId,
+      config: { ...r.config, slots, maxStrokes: r.config.maxStrokes ?? maxStrokesFromRules(r.rules.choices) },
+      rules: { ...r.rules, agreedBy: r.data.players.map((p) => p.id), agreedAt: now, official: isOfficialRecord(r.rules.choices) },
+      audit: [...r.audit, { at: now, by: 'host', action: '라운딩 시작', detail: `규칙 v${r.rules.version} · 게임 ${r.config.ruleVersion} · 시드 ${r.data.seed}` }] });
+    go('score');
+  }
 
   return (
     <>
@@ -82,42 +106,17 @@ export default function Setup() {
         {step === 0 && <PlayersStep r={r} upd={upd} rebuild={rebuild} />}
         {step === 1 && <CourseStep r={r} upd={upd} rebuild={rebuild} />}
         {step === 2 && <GameStep r={r} upd={upd} rebuild={rebuild} />}
-        {step === 3 && <RulesStep r={r} upd={upd} />}
+        {step === 3 && <RulesStep r={r} upd={upd} onStart={startRound} startBlocked={errors.length ? '게임 설정에 수정할 항목이 있습니다(게임 단계 확인)' : null} />}
         {step === 4 && (
           <div className="card">
             <h2>시작 전 확인</h2>
             <RuleCard r={r} />
             <ul className="check-list" style={{ marginTop: 12 }}>
               {errors.map((e, i) => <li key={i} className="lv-error">{e.text}</li>)}
-              {!allAgreed && <li className="lv-warn">모든 참가자의 룰 동의가 필요합니다. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => go2(3)}>동의하러 가기</button></li>}
               {!r.courseName && <li className="lv-info">골프장 이름이 비어 있습니다(선택).</li>}
               <li className="lv-info">시작 후에는 게임 규칙·예상 스코어를 변경할 수 없습니다.</li>
             </ul>
-            <button className="btn primary big" style={{ marginTop: 12 }} disabled={errors.length > 0 || !allAgreed}
-              onClick={() => {
-                const now = Date.now();
-                // 골프장 자동 저장(사용자 입력 데이터 + 현재 위치)
-                let courseId = r.courseId;
-                if (r.courseName.trim()) {
-                  const ex = state.courses.find((c) => c.id === r.courseId);
-                  courseId = ex?.id ?? uid('c');
-                  const f = r.front ?? 'OUT', b = r.back ?? 'IN';
-                  dispatch({ t: 'upsertCourse', c: { id: courseId, name: r.courseName.trim(), region: ex?.region || r.courseInfo || '', holes: r.data.holes.map((h) => ({ ...h })),
-                    source: ex?.source ?? '사용자 입력', addedAt: ex?.addedAt ?? now, lat: ex?.lat ?? r.courseLoc?.lat ?? null, lng: ex?.lng ?? r.courseLoc?.lng ?? null,
-                    nines: mergeNines(ex ? ninesOf(ex) : [], r.data.holes, f, b) } });
-                }
-                if (r.courseName.trim() && shareEnabled() && shareOn()) {
-                  const f = r.front ?? 'OUT', b = r.back ?? 'IN';
-                  const mine = mergeNines([], r.data.holes, f, b).map((n) => ({ name: n.name, holes: n.holes.map((h) => ({ par: h.par, white: h.white ?? null, obL: !!h.obL, obR: !!h.obR })) })).filter(hasUserData);
-                  if (mine.length) void pushShared({ name: r.courseName.trim(), nines: mine, device: deviceId(), at: now, by: shareName() || null });
-                }
-                const slots = r.config.slots;
-                upd({ status: 'playing', startedAt: now, currentHole: r.data.holes[0].number, courseId,
-                  config: { ...r.config, slots, maxStrokes: r.config.maxStrokes ?? maxStrokesFromRules(r.rules.choices) },
-                  rules: { ...r.rules, agreedAt: now, official: isOfficialRecord(r.rules.choices) },
-                  audit: [...r.audit, { at: now, by: 'host', action: '라운딩 시작', detail: `규칙 v${r.rules.version} · 게임 ${r.config.ruleVersion} · 시드 ${r.data.seed}` }] });
-                go('score');
-              }}>라운딩 시작</button>
+            <button className="btn primary big" style={{ marginTop: 12 }} disabled={errors.length > 0} onClick={startRound}>라운딩 시작</button>
           </div>
         )}
         <div className="wizbar">
@@ -575,7 +574,7 @@ function MulliganBox({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) 
   );
 }
 
-function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void }) {
+function RulesStep({ r, upd, onStart, startBlocked }: { r: SavedRound; upd: (p: Partial<SavedRound>) => void; onStart: () => void; startBlocked: string | null }) {
   const [open, setOpen] = useState<string | null>(null);
   // 프리셋을 바꿔도 멀리건 개수는 그대로(기본 전원 0·0). 멀리건 항목은 개수로 결정
   const mulNow = r.rules.mulligan ?? defaultMulligan(r.data.players.map((p) => p.id), 0, 0);
@@ -614,19 +613,9 @@ function RulesStep({ r, upd }: { r: SavedRound; upd: (p: Partial<SavedRound>) =>
       </div>
       <RuleCard r={r} />
       <div className="card">
-        <h2>참가자 동의</h2>
-        <p className="small mute">모든 특별 규칙은 시작 전에 확정되며 경기 중 변경할 수 없습니다. 룰을 바꾸면 동의가 초기화됩니다.</p>
-        <div className="agree">
-          {r.data.players.map((p, i) => {
-            const on = r.rules.agreedBy.includes(p.id);
-            return <button key={p.id} className={`agreebtn ${on ? 'on' : ''}`} style={{ ['--pc' as string]: playerColor(i) }} aria-pressed={on}
-              onClick={() => upd({ rules: { ...r.rules, agreedBy: on ? r.rules.agreedBy.filter((x) => x !== p.id) : [...r.rules.agreedBy, p.id] } })}>
-              <span className="ck">{on ? '✓' : ''}</span>{p.name}<small>{on ? '동의함' : '눌러서 동의'}</small></button>;
-          })}
-        </div>
-        {r.data.players.some((p) => !r.rules.agreedBy.includes(p.id)) &&
-          <button className="btn" style={{ width: '100%', marginTop: 8 }} onClick={() => upd({ rules: { ...r.rules, agreedBy: r.data.players.map((p) => p.id) } })}>전원 동의 (모두 확인했어요)</button>}
-        <p className="small mute">요약: {ruleSummary(r.rules.choices).filter((x) => !x.official).length}개 항목 친목 특례</p>
+        <p className="small mute" style={{ marginTop: 0 }}>요약: {ruleSummary(r.rules.choices).filter((x) => !x.official).length}개 항목 친목 특례 · 시작하면 룰이 확정되어 경기 중에는 바뀌지 않아요.</p>
+        <button className="btn primary big" style={{ width: '100%' }} disabled={!!startBlocked} onClick={onStart}>⛳ 바로 라운딩 시작</button>
+        {startBlocked && <p className="small bad" style={{ margin: '6px 0 0' }}>{startBlocked}</p>}
       </div>
     </>
   );

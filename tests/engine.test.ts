@@ -431,6 +431,19 @@ describe('한국식 배판', () => {
     expect(h2({ ...BP, stack: false }, sc).bapanByHole[2].mult).toBe(2);
     expect(h2({ ...BP, maxMult: 2 }, sc).bapanByHole[2].mult).toBe(2);
   });
+  it('트리플 배판: 숏홀은 더블보기(따블), 미들·롱홀은 트리플보기부터', () => {
+    const only = { birdie: false, triplePlus: true, allTie: false, par3: false, stack: false, maxMult: 2 };
+    const i3 = HOLES.findIndex((h) => h.par === 3), i4 = HOLES.findIndex((h, i) => h.par === 4 && i > 0 && i < 16);
+    const at = (i: number, d: number) => {
+      const c = { ...tadang(), bapan: only };
+      const p = HOLES[i].par;
+      return compute(c, mkRound({ [HOLES[i].number]: [p + d, p, p + 1, p] }, { upto: HOLES[i + 1].number })).bapanByHole[HOLES[i + 1].number];
+    };
+    expect(at(i3, 2)?.why).toEqual([`${HOLES[i3].number}번 홀 숏홀 따블 이상`]);
+    expect(at(i3, 1)).toBeUndefined();
+    expect(at(i4, 2)).toBeUndefined();
+    expect(at(i4, 3)?.why).toEqual([`${HOLES[i4].number}번 홀 트리플 이상`]);
+  });
   it('파3 홀은 그 홀 자체가 배판', () => {
     expect(HOLES[2].par).toBe(3);
     const sc = { 3: [3, 4, 3, 5] };

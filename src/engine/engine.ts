@@ -199,14 +199,15 @@ export function compute(cfg: GameConfig, round: RoundData): EngineResult {
     perHole[h] = ctx;
     const prevCtx = perHole[holesSorted[holesSorted.indexOf(hole) - 1]?.number];
 
-    // 배판 배수 결정(직전 홀 결과 + 파3)
+    // 배판 배수 결정(직전 홀 결과: 버디·트리플·전원 동타). par3 옵션은 예전 설정 호환용
     let holeMult = 1;
     if (cfg.bapan) {
       const bp = cfg.bapan, why: string[] = [];
       if (prevCtx) {
         const pp = prevCtx.hole.par, pa = prevCtx.active;
         if (bp.birdie && pa.some((p) => prevCtx.gross[p] - pp <= -1)) why.push(`${prevCtx.hole.number}번 홀 버디`);
-        if (bp.triplePlus && pa.some((p) => prevCtx.gross[p] - pp >= 3)) why.push(`${prevCtx.hole.number}번 홀 트리플 이상`);
+        // 트리플: 숏홀(파3)은 더블보기(따블) 이상, 미들·롱홀은 트리플보기 이상
+        if (bp.triplePlus && pa.some((p) => prevCtx.gross[p] - pp >= (pp === 3 ? 2 : 3))) why.push(`${prevCtx.hole.number}번 홀 ${pp === 3 ? '숏홀 따블' : '트리플'} 이상`);
         if (bp.allTie && pa.length > 1 && pa.every((p) => prevCtx.game[p] === prevCtx.game[pa[0]])) why.push(`${prevCtx.hole.number}번 홀 전원 동타`);
       }
       if (bp.par3 && hole.par === 3) why.push('파3 홀');

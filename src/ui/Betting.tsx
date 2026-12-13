@@ -5,12 +5,12 @@ import { playerColor } from './rounds';
 import { G, signed, playerName, useApp } from './common';
 import { settlementRows, rankHistory } from '../lib/settle';
 
-export const DEFAULT_BAPAN: BapanRule = { birdie: true, triplePlus: false, allTie: true, par3: false, stack: false, maxMult: 2 };
+export const DEFAULT_BAPAN: BapanRule = { birdie: true, triplePlus: true, allTie: true, par3: false, stack: false, maxMult: 2 };
 
 /** 한국식 배판 설정(게임 단계) */
 export function BapanEditor({ config, onChange }: { config: GameConfig; onChange: (c: GameConfig) => void }) {
   const b = config.bapan;
-  const set = (p: Partial<BapanRule>) => onChange({ ...config, bapan: { ...(b ?? DEFAULT_BAPAN), ...p } });
+  const set = (p: Partial<BapanRule>) => onChange({ ...config, bapan: { ...(b ?? DEFAULT_BAPAN), par3: false, ...p } });
   const chip = (on: boolean, label: string, fn: () => void) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={fn}>{label}</button>;
   return (
     <div className="card bapan">
@@ -18,14 +18,13 @@ export function BapanEditor({ config, onChange }: { config: GameConfig; onChange
         <h3 style={{ margin: 0 }}>🔥 배판</h3>
         <label className="check" style={{ margin: 0 }}><input type="checkbox" checked={!!b} onChange={(e) => onChange({ ...config, bapan: e.target.checked ? (b ?? DEFAULT_BAPAN) : undefined })} /><span>사용</span></label>
       </div>
-      <p className="small mute" style={{ margin: '4px 0 8px' }}>조건이 생기면 다음 홀 판돈(스킨·타당·매치·팀전)이 두 배가 됩니다. 보너스·벌칙은 그대로입니다.</p>
+      <p className="small mute" style={{ margin: '4px 0 8px' }}>앞 홀에서 버디, 트리플(숏홀은 더블보기·미들/롱홀은 트리플보기 이상), 전원 동타가 나오면 다음 홀 판돈(스킨·타당·매치·팀전)이 두 배가 됩니다. 보너스·벌칙은 그대로입니다.</p>
       {b && <>
         <div className="small" style={{ marginBottom: 4 }}>언제 배판?</div>
         <div className="row wrap">
-          {chip(b.birdie, '버디 나오면', () => set({ birdie: !b.birdie }))}
-          {chip(b.allTie, '전원 동타면', () => set({ allTie: !b.allTie }))}
-          {chip(b.triplePlus, '트리플 이상 나오면', () => set({ triplePlus: !b.triplePlus }))}
-          {chip(b.par3, '파3 홀은 항상', () => set({ par3: !b.par3 }))}
+          {chip(b.birdie, '버디', () => set({ birdie: !b.birdie }))}
+          {chip(b.triplePlus, '트리플(숏홀 따블·롱홀 트리플)', () => set({ triplePlus: !b.triplePlus }))}
+          {chip(b.allTie, '전홀 전원 동타', () => set({ allTie: !b.allTie }))}
         </div>
         <div className="small" style={{ margin: '8px 0 4px' }}>조건이 겹치면?</div>
         <div className="row wrap">
@@ -33,7 +32,7 @@ export function BapanEditor({ config, onChange }: { config: GameConfig; onChange
           {chip(b.stack && b.maxMult === 4, '겹치면 ×4까지', () => set({ stack: true, maxMult: 4 }))}
           {chip(b.stack && b.maxMult === 8, '×8까지', () => set({ stack: true, maxMult: 8 }))}
         </div>
-        {!b.birdie && !b.allTie && !b.triplePlus && !b.par3 && <p className="small bad" style={{ margin: '6px 0 0' }}>조건을 하나 이상 골라야 배판이 생깁니다.</p>}
+        {!b.birdie && !b.allTie && !b.triplePlus && <p className="small bad" style={{ margin: '6px 0 0' }}>조건을 하나 이상 골라야 배판이 생깁니다.</p>}
       </>}
     </div>
   );
